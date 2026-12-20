@@ -117,15 +117,14 @@ def test_self_signed(tmp_path):
     )
 
 
-def test_unattended(tmp_path):
-    for name in ("setup.sh", ".env.example"):
+@pytest.fixture
+def installer(tmp_path):
+    for name in ("setup.sh", "Makefile", ".env.example"):
         shutil.copy(name, tmp_path)
     shutil.copytree("scripts", tmp_path / "scripts")
     fake = tmp_path / "fake"
     fake.mkdir()
     for name in (
-        "make",
-        "docker",
         "systemctl",
         "rc-service",
         "rc-update",
@@ -135,23 +134,67 @@ def test_unattended(tmp_path):
         tool = fake / name
         tool.write_text("#!/bin/sh\nexit 0\n")
         tool.chmod(0o755)
+    docker = fake / "docker"
+    docker.write_text(
+        '#!/bin/sh\necho "$@" >> commands\n'
+        'case "$*" in *" pull") exit "${PULL_RESULT:-0}" ;; esac\n'
+    )
+    docker.chmod(0o755)
+    git = fake / "git"
+    git.write_text('#!/bin/sh\necho "$REVISION"\n')
+    git.chmod(0o755)
     doctor = tmp_path / "scripts/doctor"
     doctor.write_text("#!/bin/sh\nexit 0\n")
-    env = {
+    return {
         "PATH": str(fake) + ":" + os.environ["PATH"],
         "SIP_HOST": "pbx.test",
         "BOT_TOKEN": "1:token",
         "ADMIN_TELEGRAM_IDS": "1",
     }
+
+
+def test_unattended(tmp_path, installer):
     for i in range(2):
         subprocess.run(
-            ["./setup.sh", "--non-interactive"], cwd=tmp_path, env=env, check=True
+            ["./setup.sh", "--non-interactive"], cwd=tmp_path, env=installer, check=True
         )
         settings = (tmp_path / ".env").read_text()
         if not i:
             original = settings
         assert settings == original
         assert "SIP_MODE=tls" in settings
+    assert "up -d --wait --build" in (tmp_path / "commands").read_text()
+
+
+def test_prebuilt(tmp_path, installer):
+    installer.update(REVISION="a" * 40, CERT_MODE="http", CERT_EMAIL="ops@pbx.test")
+    subprocess.run(
+        ["./setup.sh", "--prebuilt"],
+        input=b"\n" * 5,
+        cwd=tmp_path,
+        env=installer,
+        check=True,
+    )
+    pin = tmp_path / ".env.d/images.env"
+    assert pin.read_text() == "MEOW_REVISION=" + "a" * 40 + "\n"
+    log = tmp_path / "commands"
+    commands = log.read_text()
+    assert (
+        "compose.prebuilt.yaml -f compose.http.yaml --profile certificates pull"
+        in commands
+    )
+    assert "up -d --wait --no-build" in commands
+    assert "--build" not in commands
+
+    installer.update(REVISION="b" * 40, PULL_RESULT="1")
+    log.write_text("")
+    result = subprocess.run(
+        ["make", "upgrade"], cwd=tmp_path, env=installer, check=False
+    )
+    assert result.returncode != 0
+    assert " pull" in log.read_text()
+    assert " up " not in log.read_text()
+    assert pin.read_text() == "MEOW_REVISION=" + "a" * 40 + "\n"
 
 
 def test_repeat_http_uses_running_validator(tmp_path):

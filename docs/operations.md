@@ -26,17 +26,27 @@ Select `CERT_MODE` during installation. Keep the same host when renewing.
 
 Both ACME modes use the certificates profile and retain Certbot state in the acme volume. Certbot checks renewal twice a day. The PBX checks for a replacement chain every five minutes and reloads the transport. Verify the served certificate after rotation. Test renewal with `scripts/compose exec certbot certbot renew --dry-run`. Do not delete the volume during upgrade.
 
+## Prebuilt images
+
+GitHub Actions tests pushes and pull requests. After a successful push to `main`, the publish job uploads the two tested Linux amd64 images to `ghcr.io/staaoposten/meowsterisk-bot` and `ghcr.io/staaoposten/meowsterisk-asterisk`. Each tag is the full Git commit ID. The workflow uses GitHub's built-in token and has no access to the VPS.
+
+GitHub defaults new packages to private. The owner can [manage package visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility). For private images, use [Docker login with a classic token](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry#authenticating-to-the-container-registry) with `read:packages` and access to both packages. If the installer uses `sudo` for Docker, use `sudo docker login ghcr.io` as well. Keep registry credentials out of the application's `.env`.
+
+Run `./setup.sh --prebuilt` from the Git checkout with a current Docker Compose v2 plugin. The installer records the selected revision in `.env.d/images.env` after the pull succeeds. Use `make up` to reuse it. To upgrade a running installation after publication, run `git pull --ff-only && make upgrade`. This backs up the database before fetching the new images. A failed pull keeps the previous selection and stops the upgrade. A missing tag usually means the workflow is still running or that the commit was never published.
+
+Use the Make targets or `scripts/compose` so that Compose loads the selected images. To switch back to local builds, move `.env.d/images.env` aside and run `make up`.
+
 ## Daily operations
 
 | Command | Use |
 | --- | --- |
-| `make setup`, `make up` | Install or build and start a configured deployment |
+| `make setup`, `make up` | Install or start a configured deployment using the selected images |
 | `make status`, `make logs`, `make cli` | Check services, follow logs or enter the PBX console |
 | `make doctor` | Validate settings, SIP transport, ODBC, RTP settings, DNS, AMI, TLS and Telegram |
 | `make restart`, `make down` | Restart processes or remove containers while retaining volumes |
 | `make backup` | Write a restricted PostgreSQL custom archive under `.env.d/backups/` |
 | `make restore FILE=path.dump` | Stop traffic, save a rollback dump, replace the database from a trusted archive and restart |
-| `make upgrade` | Back up, pull images, rebuild the checked-out revision and run diagnostics |
+| `make upgrade` | Back up, pull or build the checked-out revision and run diagnostics |
 
 Use `make up` to apply edited settings. After a reboot, check `make status`, `make doctor` and a real echo call. If AMI fails, verify the private subnet and the monitor secret. For one-way audio, check port forwarding, the advertised address and packet counts in `/test`. The diagnostic report expires in ten minutes. Keep verbose logs and traces private.
 
@@ -44,7 +54,7 @@ One active room per member lasts `ROOM_MINUTES` minutes (default 60). `ROOM_LIMI
 
 ### Recovery
 
-Copy the database archive off-host securely. Keep a separate protected copy of `.env`, the certificate and ACME state, and any local audio. Dumps contain credential digests and member data. They exclude contacts, call history and diagnostic media counters. Restored clients must re-register. Restoring an old dump can reinstate revoked credentials, so review accounts before exposing the service. When moving hosts, restore settings and certificates first, build both images, then restore the archive. If restore fails, leave traffic stopped until the database and settings are consistent.
+Copy the database archive off-host securely. Keep a separate protected copy of `.env`, the certificate and ACME state, and any local audio. Dumps contain credential digests and member data. They exclude contacts, call history and diagnostic media counters. Restored clients must re-register. Restoring an old dump can reinstate revoked credentials, so review accounts before exposing the service. When moving hosts, restore settings and certificates first, pull or build both images, then restore the archive. If restore fails, leave traffic stopped until the database and settings are consistent.
 
 ## Verification
 

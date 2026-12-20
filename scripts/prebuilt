@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+umask 077
+revision=$(git rev-parse --verify HEAD)
+mkdir -p .env.d
+tmp=$(mktemp .env.d/images.XXXXXXXX)
+trap 'rm -f "$tmp"' EXIT
+printf 'MEOW_REVISION=%s\n' "$revision" >"$tmp"
+echo "Pulling prebuilt images for $revision"
+if ! MEOW_IMAGE_FILE="$tmp" scripts/compose pull; then
+    echo "Check that GitHub Actions published this commit and Docker can read both GHCR packages." >&2
+    exit 1
+fi
+mv "$tmp" .env.d/images.env

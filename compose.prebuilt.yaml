@@ -1,0 +1,7 @@
+services:
+  bot:
+    build: !reset null
+    image: ghcr.io/staaoposten/meowsterisk-bot:${MEOW_REVISION:?}
+  asterisk:
+    build: !reset null
+    image: ghcr.io/staaoposten/meowsterisk-asterisk:${MEOW_REVISION:?}

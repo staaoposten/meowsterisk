@@ -4,8 +4,8 @@ umask 077
 cd "$(dirname "$0")"
 mode=${1:-guided}
 case "$mode" in
-    guided|--check|--non-interactive|--configure) ;;
-    *) echo "Usage: $0 [--check|--configure|--non-interactive]" >&2; exit 2 ;;
+    guided|--prebuilt|--check|--non-interactive|--configure) ;;
+    *) echo "Usage: $0 [--prebuilt|--check|--configure|--non-interactive]" >&2; exit 2 ;;
 esac
 
 have() { command -v "$1" >/dev/null 2>&1; }
@@ -137,8 +137,7 @@ if [ "$mode" != --check ]; then
 fi
 awk -f scripts/validate.awk .env.example .env
 if [ "$mode" = --configure ]; then exit; fi
-scripts/compose config -q
-if [ "$mode" = --check ]; then exit; fi
-scripts/certificates
-scripts/compose up -d --wait --build
+if [ "$mode" = --check ]; then exec scripts/compose config -q; fi
+if [ "$mode" = --prebuilt ]; then scripts/prebuilt; fi
+make up
 scripts/doctor

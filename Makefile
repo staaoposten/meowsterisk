@@ -7,7 +7,7 @@ setup:
 up:
 	./setup.sh --check
 	scripts/certificates
-	$(DC) up -d --wait --build
+	$(DC) up -d --wait $(if $(wildcard .env.d/images.env),--no-build,--build)
 down:
 	$(DC) down
 restart:
@@ -29,7 +29,11 @@ backup:
 restore:
 	scripts/database restore
 upgrade: backup
+ifneq ($(wildcard .env.d/images.env),)
+	scripts/prebuilt
+else
 	$(DC) pull --ignore-buildable
 	$(DC) build --pull
+endif
 	$(MAKE) up
 	scripts/doctor

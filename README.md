@@ -8,13 +8,20 @@ Asterisk looks up members and contacts through PJSIP Realtime over ODBC. The Pyt
 
 Use a dedicated Linux machine with a reachable domain or IPv4 address. For a private VPN, advertise the VPN address and restrict the published ports to that interface. Prepare a Telegram bot token and the numeric Telegram IDs of trusted administrators.
 
+For an x86-64 VPS, use a Git checkout of a published `main` commit. Wait for **Test and publish** to succeed on GitHub, then run the following in the checkout. This also works after a failed local build and keeps the existing `.env`.
+
 ```sh
-./setup.sh
+git pull --ff-only
+./setup.sh --prebuilt
 ```
+
+The installer pulls both images for the checked-out commit. Private packages require `docker login ghcr.io` with a GitHub username and a classic token with `read:packages`. Use the same Docker account that runs Compose. See [image access and upgrades](docs/operations.md#prebuilt-images).
+
+For a local source build, run `./setup.sh` in a fresh checkout. Asterisk compiles one job at a time by default to limit peak memory.
 
 Press Enter to accept a default in brackets, such as `[tls]`. Enter one numeric Telegram user ID (`123456789`) or several separated by commas without spaces (`123456789,987654321`). Paste the bot token and press Enter. The terminal stays blank while you type or paste it.
 
-The installer detects apt-get, pacman or apk and systemd or OpenRC. It uses root, sudo or doas for system work. Install Docker with Compose v2 first if your distribution lacks a current Compose package. Keep Docker enabled at boot. The initial local Asterisk build can take several minutes.
+The installer detects apt-get, pacman or apk and systemd or OpenRC. It uses root, sudo or doas for system work. Install Docker with Compose v2 first if your distribution lacks a current Compose package. Keep Docker enabled at boot.
 
 - Run `./setup.sh --configure` to create a private `.env` without starting containers. Run `./setup.sh --check` to validate it and the Compose model.
 - For unattended installation, export `SIP_HOST`, `ADMIN_TELEGRAM_IDS` and `BOT_TOKEN` through your secret manager. Set other options from [.env.example](.env.example) as needed. Run `./setup.sh --non-interactive`.
