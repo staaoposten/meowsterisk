@@ -89,3 +89,22 @@ def test_unattended(tmp_path):
             original = settings
         assert settings == original
         assert "SIP_MODE=tls" in settings
+
+
+def test_repeat_http_uses_running_validator(tmp_path):
+    (tmp_path / ".env").write_text(
+        "CERT_MODE=http\nSIP_MODE=tls\nSIP_HOST=pbx.test\nCERT_EMAIL=ops@pbx.test\n"
+    )
+    (tmp_path / "scripts").mkdir()
+    compose = tmp_path / "scripts/compose"
+    compose.write_text(
+        '#!/bin/sh\necho "$@" >> commands\nif [ "$1" = ps ] && [ -f running ]; then echo certbot; fi\n'
+    )
+    compose.chmod(0o755)
+    script = Path("scripts/certificates").resolve()
+    subprocess.run([script], cwd=tmp_path, check=True)
+    (tmp_path / "running").touch()
+    subprocess.run([script], cwd=tmp_path, check=True)
+    log = (tmp_path / "commands").read_text()
+    assert log.count("run --rm --service-ports") == 1
+    assert "exec -T" in log
