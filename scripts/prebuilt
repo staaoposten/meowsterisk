@@ -5,10 +5,24 @@ revision=$(git rev-parse --verify HEAD)
 mkdir -p .env.d
 tmp=$(mktemp .env.d/images.XXXXXXXX)
 trap 'rm -f "$tmp"' EXIT
-printf 'MEOW_REVISION=%s\n' "$revision" >"$tmp"
-echo "Pulling prebuilt images for $revision"
-if ! MEOW_IMAGE_FILE="$tmp" scripts/compose pull; then
-    echo "Check that GitHub Actions published this commit and Docker can read both GHCR packages." >&2
+while :; do
+    printf 'MEOW_REVISION=%s\n' "$revision" >"$tmp"
+    echo "Pulling prebuilt images for $revision"
+    if error=$(MEOW_IMAGE_FILE="$tmp" scripts/compose pull 2>&1); then
+        mv "$tmp" .env.d/images.env
+        exit 0
+    fi
+
+    # A documentation-only commit can skip CI and have no image tags.
+    if printf '%s\n' "$error" | grep -Eiq "(meowsterisk-(bot|asterisk):$revision| (bot|asterisk) +Error ).*(not found|manifest unknown)" &&
+        parent=$(git rev-parse --verify --quiet "$revision^") &&
+        git diff --quiet "$parent" "$revision" -- . ':(exclude)README.md' ':(exclude)docs/*.md'; then
+        echo "No images for this documentation change. Trying its parent."
+        revision=$parent
+        continue
+    fi
+
+    printf '%s\n' "$error" >&2
+    echo "Check the publish job for $revision and Docker access to both GHCR packages." >&2
     exit 1
-fi
-mv "$tmp" .env.d/images.env
+done

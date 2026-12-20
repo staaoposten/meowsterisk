@@ -19,7 +19,7 @@ Registration requires an invitation by default. Set `OPEN_REGISTRATION=yes` to a
 
 ## Prebuilt images
 
-[GitHub Actions](../.github/workflows/test.yml) publishes tested Linux amd64 images to GHCR. Wait for the `publish` job on `main` to succeed for your commit.
+[GitHub Actions](../.github/workflows/test.yml) publishes tested Linux amd64 images to GHCR. If a tag is missing, the installer tries the parent commit only when changes are limited to `README.md` and Markdown files in `docs/`.
 
 For private packages, run `docker login ghcr.io` with a GitHub username and a [classic token with `read:packages`](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry#authenticating-to-the-container-registry). Use the same privileges as Compose, for example `sudo docker login ghcr.io`.
 

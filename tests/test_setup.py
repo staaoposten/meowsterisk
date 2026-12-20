@@ -197,6 +197,58 @@ def test_prebuilt(tmp_path, installer):
     assert pin.read_text() == "MEOW_REVISION=" + "a" * 40 + "\n"
 
 
+@pytest.mark.parametrize(
+    ("path", "error", "retry"),
+    [
+        ("docs/operations.md", " bot Error manifest unknown", True),
+        ("README.md", "ghcr.io/staaoposten/meowsterisk-asterisk:HEAD: not found", True),
+        ("bot/accounts.py", " bot Error manifest unknown", False),
+        ("docs/operations.md", " bot Error denied", False),
+        ("docs/operations.md", " db Error manifest unknown", False),
+    ],
+)
+def test_missing_image(tmp_path, installer, path, error, retry):
+    (tmp_path / "fake/git").unlink()
+
+    def git(*args):
+        return subprocess.check_output(
+            ["git", "-c", "user.name=Test", "-c", "user.email=test@example.org", *args],
+            cwd=tmp_path,
+            env=installer,
+            text=True,
+        ).strip()
+
+    git("init", "-q")
+    git("commit", "--allow-empty", "-m", "Published")
+    published = git("rev-parse", "HEAD")
+    change = tmp_path / path
+    change.parent.mkdir(exist_ok=True)
+    change.write_text("changed")
+    git("add", path)
+    git("commit", "-m", "Unpublished")
+    head = git("rev-parse", "HEAD")
+    (tmp_path / ".env").touch()
+    pin = tmp_path / ".env.d/images.env"
+    pin.parent.mkdir()
+    pin.write_text("MEOW_REVISION=previous\n")
+    (tmp_path / "fake/docker").write_text(
+        '#!/bin/sh\n[ "$1" = compose ] || exit 0\n'
+        'cat "$MEOW_IMAGE_FILE" >> attempts\n'
+        'grep -q "$PUBLISHED" "$MEOW_IMAGE_FILE" && exit 0\n'
+        'echo "$ERROR" >&2\nexit 1\n'
+    )
+    installer.update(ERROR=error.replace("HEAD", head), PUBLISHED=published)
+    result = subprocess.run(
+        ["scripts/prebuilt"], cwd=tmp_path, env=installer, check=False
+    )
+    assert (result.returncode == 0) == retry
+    expected = [head, published] if retry else [head]
+    assert (tmp_path / "attempts").read_text().splitlines() == [
+        f"MEOW_REVISION={rev}" for rev in expected
+    ]
+    assert pin.read_text() == f"MEOW_REVISION={published if retry else 'previous'}\n"
+
+
 def test_repeat_http_uses_running_validator(tmp_path):
     (tmp_path / ".env").write_text(
         "CERT_MODE=http\nSIP_MODE=tls\nSIP_HOST=pbx.test\nCERT_EMAIL=ops@pbx.test\n"
