@@ -108,3 +108,26 @@ def test_repeat_http_uses_running_validator(tmp_path):
     log = (tmp_path / "commands").read_text()
     assert log.count("run --rm --service-ports") == 1
     assert "exec -T" in log
+
+
+def test_mismatched_certificate(tmp_path):
+    (tmp_path / ".env").write_text("CERT_MODE=self\nSIP_MODE=tls\nSIP_HOST=pbx.test\n")
+    script = Path("scripts/certificates").resolve()
+    subprocess.run([script], cwd=tmp_path, check=True)
+    key = tmp_path / ".env.d/certs/privkey.pem"
+    subprocess.run(
+        [
+            "openssl",
+            "genpkey",
+            "-algorithm",
+            "EC",
+            "-pkeyopt",
+            "ec_paramgen_curve:prime256v1",
+            "-out",
+            key,
+        ],
+        check=True,
+    )
+    result = subprocess.run([script], cwd=tmp_path, capture_output=True, check=False)
+    assert result.returncode != 0
+    assert b"do not match" in result.stderr

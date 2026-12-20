@@ -26,6 +26,9 @@ case $(get CERT_MODE) in
 esac
 if [ "$(get CERT_MODE)" = http ] || [ "$(get CERT_MODE)" = cloudflare ]; then exit 0; fi
 openssl x509 -in "$dir/fullchain.pem" -checkend 0 -noout
-openssl x509 -in "$dir/fullchain.pem" -pubkey -noout >"$dir/public.tmp"
-openssl pkey -in "$dir/privkey.pem" -pubout | cmp - "$dir/public.tmp"
-rm -f "$dir/public.tmp"
+cert_public=$(openssl x509 -in "$dir/fullchain.pem" -pubkey -noout)
+key_public=$(openssl pkey -in "$dir/privkey.pem" -pubout)
+if [ "$cert_public" != "$key_public" ]; then
+    echo "Certificate and private key do not match" >&2
+    exit 1
+fi
