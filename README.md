@@ -12,6 +12,8 @@ Use a dedicated Linux machine with a reachable domain or IPv4 address. For a pri
 ./setup.sh
 ```
 
+Press Enter to accept a default in brackets, such as `[tls]`. Enter one numeric Telegram user ID (`123456789`) or several separated by commas without spaces (`123456789,987654321`). Paste the bot token and press Enter. The terminal stays blank while you type or paste it.
+
 The installer detects apt-get, pacman or apk and systemd or OpenRC. It uses root, sudo or doas for system work. Install Docker with Compose v2 first if your distribution lacks a current Compose package. Keep Docker enabled at boot. The initial local Asterisk build can take several minutes.
 
 - Run `./setup.sh --configure` to create a private `.env` without starting containers. Run `./setup.sh --check` to validate it and the Compose model.

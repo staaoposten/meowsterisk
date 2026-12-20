@@ -1,7 +1,12 @@
 import os
+import pty
+import select
 import shutil
 import subprocess
+import termios
 from pathlib import Path
+
+import pytest
 
 
 def test_setup(tmp_path):
@@ -17,11 +22,17 @@ def test_setup(tmp_path):
         cwd=tmp_path,
         input="10.1.2.3\n123,456\n123:test\nudp\n",
         text=True,
+        capture_output=True,
         env={"PATH": os.environ["PATH"]},
     )
     assert result.returncode == 0
+    assert "[]" not in result.stderr
+    assert "123456789,987654321" in result.stderr
+    assert "123:test" not in result.stderr + result.stdout
     env = tmp_path / ".env"
     first = env.read_text()
+    assert "ADMIN_TELEGRAM_IDS=123,456\n" in first
+    assert "BOT_TOKEN=123:test\n" in first
     assert "SIP_PORT=5060" in first
     assert env.stat().st_mode & 0o077 == 0
     subprocess.run(["./setup.sh", "--configure"], cwd=tmp_path, check=True)
@@ -30,6 +41,58 @@ def test_setup(tmp_path):
         env.write_text(first + bad + "\n")
         assert subprocess.call(["./setup.sh", "--configure"], cwd=tmp_path)
         assert not (tmp_path / "unsafe").exists()
+
+
+@pytest.mark.parametrize("finish", ["submit", "interrupt", "eof"])
+def test_hidden_token(tmp_path, finish):
+    for name in ("setup.sh", ".env.example"):
+        shutil.copy(name, tmp_path)
+    shutil.copytree("scripts", tmp_path / "scripts")
+    master, slave = pty.openpty()
+    original = termios.tcgetattr(slave)
+
+    def read_until(prompt):
+        output = b""
+        while prompt not in output:
+            assert select.select([master], [], [], 5)[0], output
+            output += os.read(master, 4096)
+        return output
+
+    proc = subprocess.Popen(
+        ["./setup.sh", "--configure"],
+        cwd=tmp_path,
+        env={"PATH": os.environ["PATH"]},
+        stdin=slave,
+        stdout=slave,
+        stderr=slave,
+    )
+    try:
+        os.write(master, b"pbx.test\n123456789\n")
+        read_until(b"Telegram bot token (input hidden): ")
+        assert not termios.tcgetattr(slave)[3] & termios.ECHO
+        if finish == "submit":
+            os.write(master, b"123:secret\n")
+            assert b"123:secret" not in read_until(b"[tls]: ")
+            assert termios.tcgetattr(slave) == original
+            os.write(master, b"\n\n")
+            assert proc.wait(timeout=5) == 0
+            settings = (tmp_path / ".env").read_text()
+            assert "BOT_TOKEN=123:secret\n" in settings
+            assert "SIP_MODE=tls\n" in settings
+        else:
+            if finish == "interrupt":
+                proc.terminate()
+            else:
+                os.write(master, b"\x04")
+            assert proc.wait(timeout=5) != 0
+            assert not (tmp_path / ".env").exists()
+        assert termios.tcgetattr(slave) == original
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+        os.close(slave)
+        os.close(master)
 
 
 def test_self_signed(tmp_path):

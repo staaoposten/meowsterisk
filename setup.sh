@@ -72,9 +72,31 @@ dependencies() {
     docker compose version
 }
 prompt() {
-    printf '%s [%s]: ' "$1" "$2" >&2
-    read -r answer
+    if [ -n "$2" ]; then
+        printf '%s [%s]: ' "$1" "$2" >&2
+    else
+        printf '%s: ' "$1" >&2
+    fi
+    read -r answer || return 1
     printf '%s' "${answer:-$2}"
+}
+restore_terminal() {
+    stty "$saved_tty"
+    printf '\n' >&2
+}
+read_token() {
+    if [ ! -t 0 ]; then
+        IFS= read -r BOT_TOKEN
+        return
+    fi
+    saved_tty=$(stty -g)
+    trap restore_terminal EXIT
+    trap 'exit 1' HUP INT TERM
+    stty -echo
+    printf 'Telegram bot token (input hidden): ' >&2
+    IFS= read -r BOT_TOKEN
+    restore_terminal
+    trap - EXIT HUP INT TERM
 }
 configure() {
     if [ -f .env ]; then
@@ -84,9 +106,10 @@ configure() {
     SIP_MODE=${SIP_MODE:-tls}
     CERT_MODE=${CERT_MODE:-self}
     if [ "$mode" != --non-interactive ]; then
+        echo "Press Enter to accept a default shown in brackets." >&2
         SIP_HOST=$(prompt 'SIP domain or IPv4' "${SIP_HOST:-}")
-        ADMIN_TELEGRAM_IDS=$(prompt 'Telegram administrator IDs' "${ADMIN_TELEGRAM_IDS:-}")
-        if [ -z "${BOT_TOKEN:-}" ]; then BOT_TOKEN=$(prompt 'Telegram bot token' ''); fi
+        ADMIN_TELEGRAM_IDS=$(prompt 'Telegram administrator IDs (e.g. 123456789 or 123456789,987654321)' "${ADMIN_TELEGRAM_IDS:-}")
+        if [ -z "${BOT_TOKEN:-}" ]; then read_token; fi
         SIP_MODE=$(prompt 'Transport (tls or insecure udp)' "$SIP_MODE")
         if [ "$SIP_MODE" = tls ]; then
             CERT_MODE=$(prompt 'Certificate (self, existing, http, cloudflare)' "$CERT_MODE")
