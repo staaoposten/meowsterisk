@@ -4,16 +4,6 @@ Self-hosted SIP network for private calls, text messages and conferences. Built 
 
 [Phone setup](docs/clients.md) · [Bot commands](docs/clients.md#bot-commands) · [Server administration](docs/operations.md) · [License](LICENSE)
 
-## Features
-
-- Single-use invitations, open registration or direct assignment
-- Up to three devices per extension with simultaneous ringing
-- TLS signaling and SRTP audio by default
-- Temporary conference rooms with a PIN and participant limit
-- Searchable directory, private seven-day call history and optional missed-call alerts
-
-Calls stay within the network. Public telephone numbers and emergency calls are unsupported.
-
 ## Installation
 
 Use a Debian, Ubuntu, Arch Linux or Alpine Linux server with a reachable domain or IPv4 address. Prepare a Telegram bot token and the numeric IDs of the administrators.
