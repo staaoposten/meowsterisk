@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 def test_setup(tmp_path):
-    for path in ("setup.sh", ".env.example", "scripts", ".env.d"):
+    for path in ("setup.sh", ".env.example", "scripts"):
         if Path(path).is_dir():
             (tmp_path / path).mkdir()
         else:
@@ -52,3 +52,40 @@ def test_self_signed(tmp_path):
         ],
         check=True,
     )
+
+
+def test_unattended(tmp_path):
+    for name in ("setup.sh", ".env.example"):
+        shutil.copy(name, tmp_path)
+    shutil.copytree("scripts", tmp_path / "scripts")
+    fake = tmp_path / "fake"
+    fake.mkdir()
+    for name in (
+        "make",
+        "docker",
+        "systemctl",
+        "rc-service",
+        "rc-update",
+        "sudo",
+        "doas",
+    ):
+        tool = fake / name
+        tool.write_text("#!/bin/sh\nexit 0\n")
+        tool.chmod(0o755)
+    doctor = tmp_path / "scripts/doctor"
+    doctor.write_text("#!/bin/sh\nexit 0\n")
+    env = {
+        "PATH": str(fake) + ":" + os.environ["PATH"],
+        "SIP_HOST": "pbx.test",
+        "BOT_TOKEN": "1:token",
+        "ADMIN_TELEGRAM_IDS": "1",
+    }
+    for i in range(2):
+        subprocess.run(
+            ["./setup.sh", "--non-interactive"], cwd=tmp_path, env=env, check=True
+        )
+        settings = (tmp_path / ".env").read_text()
+        if not i:
+            original = settings
+        assert settings == original
+        assert "SIP_MODE=tls" in settings

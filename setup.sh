@@ -16,16 +16,40 @@ as_root() {
     else echo "Need root, sudo or doas" >&2; exit 1
     fi
 }
+install_compose() {
+    version=v2.40.3
+    name=docker-compose-linux-$(uname -m)
+    url=https://github.com/docker/compose/releases/download/$version
+    folder=$(mktemp -d)
+    trap 'rm -f "$folder/$name" "$folder/checksum"; rmdir "$folder"' EXIT
+    (
+        cd "$folder"
+        curl -fsSLo "$name" "$url/$name"
+        curl -fsSLo checksum "$url/$name.sha256"
+        sha256sum -c checksum
+    )
+    as_root install -Dm755 "$folder/$name" /usr/local/lib/docker/cli-plugins/docker-compose
+    rm -f "$folder/$name" "$folder/checksum"
+    rmdir "$folder"
+    trap - EXIT
+}
 dependencies() {
     if ! have openssl || ! have make || ! docker compose version >/dev/null 2>&1; then
         if have apt-get; then
             as_root apt-get update
-            compose=docker-compose-v2
-            if apt-cache show docker-compose-plugin >/dev/null 2>&1; then
+            if docker compose version >/dev/null 2>&1; then
+                as_root apt-get install -y openssl make
+            elif apt-cache show docker-compose-plugin >/dev/null 2>&1; then
                 as_root apt-get install -y docker-ce docker-compose-plugin openssl make
             else
-                if ! apt-cache show "$compose" >/dev/null 2>&1; then compose=docker-compose; fi
-                as_root apt-get install -y docker.io "$compose" openssl make
+                as_root apt-get install -y docker.io openssl make ca-certificates curl
+                if apt-cache show docker-compose-v2 >/dev/null 2>&1; then
+                    as_root apt-get install -y docker-compose-v2
+                elif apt-cache show docker-compose 2>/dev/null | grep -Eq '^Version: ([0-9]+:)?[2-9]\.'; then
+                    as_root apt-get install -y docker-compose
+                else
+                    install_compose
+                fi
             fi
         elif have pacman; then
             as_root pacman -S --needed --noconfirm docker docker-compose openssl make
@@ -41,7 +65,7 @@ dependencies() {
         as_root rc-update add docker default
         as_root rc-service docker status >/dev/null || as_root rc-service docker start
     fi
-    scripts/compose version
+    docker compose version
 }
 prompt() {
     printf '%s [%s]: ' "$1" "$2" >&2
@@ -70,6 +94,7 @@ configure() {
     if [ "$SIP_MODE" = udp ]; then SIP_PORT=${SIP_PORT:-5060}; SIP_PROTOCOL=udp
     else SIP_PROTOCOL=tcp; fi
     export SIP_HOST ADMIN_TELEGRAM_IDS BOT_TOKEN SIP_MODE SIP_PORT SIP_PROTOCOL CERT_MODE CERT_EMAIL
+    mkdir -p .env.d
     tmp=$(mktemp .env.d/config.XXXXXXXX)
     trap 'rm -f "$tmp"' EXIT
     awk -F= '!/PASSWORD=|SECRET=/ {print $1 "=" (ENVIRON[$1]!="" ? ENVIRON[$1] : $2)}' .env.example >"$tmp"

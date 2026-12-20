@@ -6,6 +6,7 @@ if grep -Eq "^CERT_MODE=(http|cloudflare)$" .env && grep -q "^SIP_MODE=tls$" .en
         set -- -f compose.yaml -f compose.http.yaml "$@"
     fi
 fi
+for name in $(cut -d= -f1 .env.example); do unset "$name"; done
 if docker info >/dev/null 2>&1; then
     exec docker compose "$@"
 fi
