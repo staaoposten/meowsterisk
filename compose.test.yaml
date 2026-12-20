@@ -22,6 +22,7 @@ services:
       SIPP_TARGET: asterisk:5060
 
   asterisk:
+    image: ${ASTERISK_TEST_IMAGE:-}
     build:
       context: .
       dockerfile: asterisk/Dockerfile

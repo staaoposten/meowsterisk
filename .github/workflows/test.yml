@@ -1,16 +1,61 @@
-name: Test
+name: Test and publish
 on: [push, pull_request]
 permissions:
   contents: read
+
 jobs:
-  integration:
+  test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
       - run: make test-integration
-  calls:
+      - name: Build deployment images
+        run: |
+          for service in bot asterisk; do
+            docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              -t "meow-$service:$GITHUB_SHA" -f "$service/Dockerfile" .
+          done
+      - name: Check production bot imports and migrations
+        run: |
+          docker run --rm "meow-bot:$GITHUB_SHA" python -c 'import bot.__main__, bot.configure, bot.doctor'
+          docker run --rm "meow-bot:$GITHUB_SHA" alembic heads
+      - name: Test calls and load on the deployment image
+        env:
+          ASTERISK_TEST_IMAGE: meow-asterisk:${{ github.sha }}
+        run: make test-call test-load
+      - name: Save tested images
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: docker save "meow-bot:$GITHUB_SHA" "meow-asterisk:$GITHUB_SHA" | gzip -1 > images.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: images
+          path: images.tar.gz
+          compression-level: 0
+          retention-days: 1
+
+  publish:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
-      - uses: actions/checkout@v4
-      - run: make test-call
-      - run: make test-load
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: images
+      - run: docker load -i images.tar.gz
+      - name: Publish the tested revision to GHCR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for service in bot asterisk; do
+            image="ghcr.io/${GITHUB_REPOSITORY,,}-$service:$GITHUB_SHA"
+            docker tag "meow-$service:$GITHUB_SHA" "$image"
+            docker push "$image"
+          done

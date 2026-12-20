@@ -13,7 +13,11 @@ case "$1" in
         dc run --rm runner alembic upgrade head ;;
     call|load)
         dc run --rm runner python -m bot.configure
-        dc up -d --wait --build asterisk
+        if [ -n "${ASTERISK_TEST_IMAGE:-}" ]; then
+            dc up -d --wait --no-build --pull never asterisk
+        else
+            dc up -d --wait --build asterisk
+        fi
         count=1
         if [ "$1" = load ]; then count=30; fi
         dc run --rm -e CALLS="$count" runner sh -ec 'export SIPP_IP=$(hostname -i); python tests/load.py' || {
