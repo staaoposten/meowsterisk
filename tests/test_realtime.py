@@ -6,6 +6,7 @@ pytestmark = pytest.mark.integration
 
 async def test_realtime(db):
     async with db.begin() as conn:
+        await conn.execute(text("UPDATE transport SET udp=false"))
         await conn.execute(text("INSERT INTO members(id) VALUES(1)"))
         await conn.execute(text("INSERT INTO extensions VALUES ('2001',1,'test')"))
         await conn.execute(text("SET LOCAL ROLE pbx"))
