@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+if grep -Eq "^CERT_MODE=(http|cloudflare)$" .env && grep -q "^SIP_MODE=tls$" .env; then
+    set -- --profile certificates "$@"
+fi
+if docker info >/dev/null 2>&1; then
+    exec docker compose "$@"
+fi
+for tool in sudo doas; do
+    if command -v "$tool" >/dev/null; then exec "$tool" docker compose "$@"; fi
+done
+exec docker compose "$@"
