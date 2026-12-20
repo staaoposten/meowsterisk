@@ -52,6 +52,13 @@ external_signaling_address=$SIP_HOST
 external_signaling_port=$SIP_PORT
 external_media_address=$SIP_HOST
 END
+# PJSIP also needs to recognize the address on the public-facing Docker bridge.
+for ip in $(hostname -i); do
+    case "$ip" in
+        *:*) continue ;;
+        *) printf 'local_net=%s/32\n' "$ip" >>pjsip.conf ;;
+    esac
+done
 if [ "$SIP_MODE" = tls ]; then
     cat >>pjsip.conf <<END
 cert_file=/etc/asterisk/fullchain.pem
