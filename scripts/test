@@ -1,0 +1,24 @@
+#!/bin/sh
+set -eu
+project=meow-test-$$
+dc() { docker compose --env-file /dev/null -p "$project" -f compose.test.yaml "$@"; }
+trap 'dc down -v' EXIT
+dc build runner
+dc up -d --wait db
+dc run --rm runner alembic upgrade head
+case "$1" in
+    integration)
+        dc run --rm runner python -m pytest -q
+        dc run --rm runner alembic downgrade base
+        dc run --rm runner alembic upgrade head ;;
+    call|load)
+        dc run --rm runner python -m bot.configure
+        dc up -d --wait --build asterisk
+        count=1
+        if [ "$1" = load ]; then count=30; fi
+        dc run --rm -e CALLS="$count" runner sh -ec 'export SIPP_IP=$(hostname -i); python tests/load.py' || {
+            dc logs asterisk
+            exit 1
+        } ;;
+    *) exit 2 ;;
+esac

@@ -8,6 +8,12 @@
 !asterisk/**
 !bot/
 !bot/**
+!tests/
+!tests/**
+!scripts/
+!scripts/**
+!setup.sh
+!.env.example
 **/__pycache__/
 **/*.pyc
 **/*.md
