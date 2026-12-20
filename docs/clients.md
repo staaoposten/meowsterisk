@@ -6,7 +6,9 @@ Choose TLS, mandatory SRTP with SDES key exchange, G.722 and PCMU or PCMA. Use R
 
 ## Client checks
 
-These are acceptance procedures. Physical-device results are still pending.
+On Linux loopback, Linphone CLI 5.3.105 and baresip 1.1.0 registered over TLS and completed SRTP echo calls with test audio. Linphone also sent a SIP message and called an extension registered on three baresip instances. All three rang and one answered. The message arrived on one contact. Physical-device results and MicroSIP testing are pending.
+
+The bundled self-signed generator uses a P-256 server certificate. The tested Linphone build rejected an earlier self-signed RSA certificate with CA privileges. Verify both the hostname and the trust chain when troubleshooting a handshake.
 
 | Client | Setup and checks |
 | --- | --- |
