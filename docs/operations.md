@@ -48,13 +48,24 @@ Copy the database archive off-host securely. Keep a separate protected copy of `
 
 ## Verification
 
-- `make test` runs installer tests using uv. The unattended test uses simulated package and service commands.
+- `make test` runs installer and TLS diagnostic tests using uv. The unattended test uses simulated package and service commands.
 - `make test-integration` runs pytest and the migration round trip against disposable PostgreSQL 17 in Docker.
 - `make test-call` registers two accounts and checks a member call, its history entry and a media echo through SIPp.
 - `make test-load` registers 500 accounts and places 30 simultaneous five-second echo calls. Each call must exceed 50 received and transmitted packets at the PBX.
 
-Local baseline on Linux with PostgreSQL 17.5, Asterisk 22.12.0 and SIPp 3.8.0 included 500 registered members and 30 simultaneous UDP echo calls. A separate pair of SIPp endpoints completed a member call. A live baresip registration rejected the old password after reset, accepted its replacement and rejected that replacement after revocation. A local conference admitted two callers, rejected an incorrect PIN, enforced the two-member limit and closed at expiry. These tests used directly installed binaries. They do not establish deployment reliability or WAN capacity.
-
 Docker tests use a separate Compose project and a temporary database. Direct execution of integration tests truncates tables in `TEST_DATABASE_URL`. Only point it at a disposable test instance.
 
-Before release, record ten clean installations and repeat setup and reboot tests on Debian, Ubuntu, Arch and Alpine. Verify bidirectional external calls, three-device ringing and cancellation, reset and revocation with live clients, conference PIN rejection, room limits and expiry, SIP text delivery, Telegram alerts and retention. Exercise ACME renewal and recovery on a clean host. Complete the [device checks](clients.md) with screen-off and network handover tests. A loopback load result establishes a baseline for that machine only.
+### Local verification results
+
+- The Docker suite passed the PostgreSQL 17 migration round trip, an answered member call and 30 simultaneous UDP echo calls with 500 registered accounts. This measures local capacity only.
+- Ten consecutive Compose deployments used fresh databases and a local Telegram API simulator. Each passed `make doctor`, invitation and account checks, and repeat configuration with unchanged settings and certificates. A separate recovery drill verified missed-call delivery to the simulator, restored two extensions and confirmed that call history stayed excluded.
+- Debian 13, Ubuntu 24.04, Arch Linux and Alpine 3.23 VMs ran the installer and used prebuilt service images. After reboot, all three services became healthy, the TLS transport was available and a saved database record survived. In a separate Compose test, Docker automatically restarted the bot and Asterisk after each process exited. Both became healthy and passed `make doctor`.
+- A SIP client in a separate Ubuntu VM called through virtual NAT and Docker's published UDP ports. The client verified 146 matching echo packets on 600, playback audio on 601, DTMF handling on 602 and a generated test tone on 9000.
+- Certbot issued and renewed an HTTP-01 certificate against a local Pebble ACME server. In a separate test Asterisk served a replacement certificate without restarting and passed `make doctor`.
+- A live baresip registration rejected the old password after reset, accepted its replacement and rejected that replacement after revocation. A local conference admitted two callers, rejected an incorrect PIN, enforced the two-member limit and closed at expiry.
+
+### Checks on your network
+
+Call 600 from outside the Docker network. Check that the SDP connection address points to the client-facing address and the media port falls within the forwarded range. Verify the echo by ear and call a second member on another network to confirm audio in both directions. Check playback on 601, keypad input on 602 and any configured sound packs.
+
+Before release, verify polling and missed-call alerts with a real Telegram bot, exercise the selected certificate challenge with your domain and complete the [device checks](clients.md), including background ringing and network handover.
