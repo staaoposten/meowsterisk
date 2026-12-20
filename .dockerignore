@@ -1,0 +1,14 @@
+**
+!uv.lock
+!pyproject.toml
+!alembic.ini
+!migrations/
+!migrations/**
+!asterisk/
+!asterisk/**
+!bot/
+!bot/**
+**/__pycache__/
+**/*.pyc
+**/*.md
+old_scrs/

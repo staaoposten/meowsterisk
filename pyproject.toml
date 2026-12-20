@@ -1,0 +1,17 @@
+[project]
+name = "meowsterisk"
+version = "0.1.0"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+  "aiogram>=3.20,<4",
+  "alembic>=1.15,<2",
+  "asyncpg>=0.30,<1",
+  "sqlalchemy[asyncio]>=2.0,<2.1",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-asyncio>=1", "ruff", "pyyaml"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+markers = ["integration: requires a disposable PostgreSQL database"]
