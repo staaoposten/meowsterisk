@@ -1,0 +1,84 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: meow
+      POSTGRES_DB: meow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    networks: [private]
+    volumes: [database:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "meow", "-d", "meow"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+
+  bot:
+    build:
+      context: .
+      dockerfile: bot/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [private, default]
+    environment:
+      BOT_TOKEN: ${BOT_TOKEN:?}
+      ADMIN_TELEGRAM_IDS: ${ADMIN_TELEGRAM_IDS:?}
+      OPEN_REGISTRATION: ${OPEN_REGISTRATION:-no}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      PBX_PASSWORD: ${PBX_PASSWORD:?}
+      AMI_SECRET: ${AMI_SECRET:?}
+      AMI_PORT: ${AMI_PORT}
+      SIP_MODE: ${SIP_MODE}
+      SIP_PORT: ${SIP_PORT}
+      SIP_HOST: ${SIP_HOST:?}
+      ROOM_MINUTES: ${ROOM_MINUTES}
+      ROOM_LIMIT: ${ROOM_LIMIT}
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/migrated"]
+      interval: 5s
+      retries: 20
+
+  asterisk:
+    build:
+      context: .
+      dockerfile: asterisk/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      bot:
+        condition: service_healthy
+    networks:
+      private:
+        aliases: [manager]
+      default: {}
+    environment:
+      PRIVATE_NET: ${PRIVATE_NET}
+      SIP_MODE: ${SIP_MODE}
+      SIP_PORT: ${SIP_PORT}
+      SIP_HOST: ${SIP_HOST:?}
+      RTP_START: ${RTP_START}
+      RTP_END: ${RTP_END}
+      PBX_PASSWORD: ${PBX_PASSWORD:?}
+      AMI_SECRET: ${AMI_SECRET:?}
+      AMI_PORT: ${AMI_PORT}
+    ports:
+      - "${BIND_IP}:${SIP_PORT}:${SIP_PORT}/${SIP_PROTOCOL}"
+      - "${BIND_IP}:${RTP_START}-${RTP_END}:${RTP_START}-${RTP_END}/udp"
+    volumes:
+      - ./.env.d/certs:/certs:ro
+      - ./soundpacks:/var/lib/asterisk/sounds/local:ro
+    healthcheck:
+      test: ["CMD-SHELL", "asterisk -rx 'pjsip show transports' | grep -q 'transport '"]
+      interval: 10s
+      retries: 12
+
+networks:
+  private:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${PRIVATE_NET}
+volumes:
+  database:
