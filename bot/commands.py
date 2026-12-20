@@ -35,6 +35,11 @@ def help_text(ru, admin):
         if ru
         else "\n/find name or number · /book · /online · /devices\n/history · /hide on|off · /notify on|off"
     )
+    guide += (
+        "\n/room [мест] · /test — Проверить телефон"
+        if ru
+        else "\n/room [seats] · /test — Test my phone"
+    )
     if admin:
         guide += (
             "\n/invite\n/assign ID [номер]\n/revoke номер\n/accounts [страница]"
@@ -93,6 +98,8 @@ async def dispatch(db, uid, name, message, language):
             if command == "start" and args:
                 command = "register"
             if command in (
+                "room",
+                "test",
                 "book",
                 "find",
                 "online",
@@ -101,7 +108,9 @@ async def dispatch(db, uid, name, message, language):
                 "hide",
                 "notify",
             ):
-                offset = 0 if command in ("find", "hide", "notify") else page(args)
+                offset = (
+                    0 if command in ("room", "find", "hide", "notify") else page(args)
+                )
                 return await directory(conn, uid, command, args, offset, ru)
             if command == "mine":
                 numbers = await conn.scalars(

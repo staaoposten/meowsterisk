@@ -31,3 +31,28 @@ async def test_history_and_privacy(db, monkeypatch):
     async with db.begin() as conn:
         await conn.execute(text("UPDATE calls SET started=now()-interval '8 days'"))
     assert not await pending(db)
+
+
+async def test_rooms_and_media(db, monkeypatch):
+    monkeypatch.setenv("ADMIN_TELEGRAM_IDS", "1")
+    monkeypatch.setenv("ROOM_LIMIT", "8")
+    monkeypatch.setenv("ROOM_MINUTES", "10")
+
+    async def send(msg):
+        return await dispatch(db, 1, "User", msg, "en")
+
+    async with db.begin() as conn:
+        await allocate(conn, 1, admin=True, number="2222")
+    room = await send("/room 4")
+    assert "PIN" in room and "👥 4" in room
+    assert await send("/room") == room
+    assert "usage" in await send("/room 9")
+    async with db.begin() as conn:
+        await conn.execute(text("UPDATE rooms SET expires=now()"))
+        await conn.execute(
+            text("INSERT INTO media(number,rx,tx) VALUES ('2222',40,42)")
+        )
+    await pending(db)
+    async with db.connect() as conn:
+        assert not await conn.scalar(text("SELECT count(*) FROM rooms"))
+    assert "Two-way RTP" in await send("/test")

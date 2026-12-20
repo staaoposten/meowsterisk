@@ -6,12 +6,17 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from bot.accounts import Rejected
+from bot.phone import room, test_phone
 
 
 async def directory(conn, uid, command, args, offset, ru):
     params = {"id": uid}
     if not await conn.scalar(text("SELECT 1 FROM extensions WHERE owner=:id"), params):
         raise Rejected("member")
+    if command == "room":
+        return await room(conn, uid, args, ru)
+    if command == "test":
+        return await test_phone(conn, uid, ru)
     if command in ("hide", "notify"):
         if args not in (["on"], ["off"]):
             raise Rejected("usage")
@@ -77,6 +82,10 @@ async def pending(db):
     async with db.begin() as conn:
         await conn.execute(
             text("DELETE FROM calls WHERE started<=now()-interval '7 days'")
+        )
+        await conn.execute(text("DELETE FROM rooms WHERE expires<=now()"))
+        await conn.execute(
+            text("DELETE FROM media WHERE created<=now()-interval '10 minutes'")
         )
         await conn.execute(text("DELETE FROM invitations WHERE expires<=now()"))
         return (
