@@ -62,6 +62,10 @@ dependencies() {
     if have systemctl && [ -d /run/systemd/system ]; then
         as_root systemctl enable --now docker
     elif have rc-service; then
+        if [ -x /etc/init.d/cgroups ]; then
+            as_root rc-update add cgroups boot
+            as_root rc-service cgroups status >/dev/null || as_root rc-service cgroups start
+        fi
         as_root rc-update add docker default
         as_root rc-service docker status >/dev/null || as_root rc-service docker start
     fi
