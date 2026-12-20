@@ -1,44 +1,38 @@
-# Operating the network
+# Server administration
 
-## Network and media
+[Meowsterisk](../README.md) · [Phone setup](clients.md) · [Configuration defaults](../.env.example)
 
-The standard stack has three permanent services. Only Asterisk publishes SIP and RTP. PostgreSQL uses a separate internal bridge. AMI accepts the monitor login on that bridge with no privileged actions. The bot initiates HTTPS connections to Telegram. Never expose the database, AMI or Docker socket to clients.
+## Installation
 
-| Traffic | Default | Configuration |
-| --- | --- | --- |
-| SIP TLS with SDES SRTP | TCP 5061 | `SIP_MODE=tls`, `SIP_PROTOCOL=tcp`, `SIP_PORT=5061` |
-| SIP compatibility mode with clear audio | UDP 5060 | `SIP_MODE=udp`, `SIP_PROTOCOL=udp`, `SIP_PORT=5060` |
-| Media | UDP 10000–10199 | `RTP_START` and `RTP_END` |
-| HTTP validation only | TCP 80 | `HTTP_PORT` |
+Run commands from the repository root. The installer supports `apt-get`, `pacman` and `apk` with systemd or OpenRC. It uses root, `sudo` or `doas` to install dependencies and enable Docker. Use Docker Compose v2.
 
-Choose one SIP mode for the network. Restrict UDP compatibility to a trusted VPN. The PBX terminates media encryption. Forward the same signaling and media ports to the Docker host. Size the media range for an RTP and RTCP pair per call leg and allow for simultaneous ringing. Disable SIP ALG. Set `BIND_IP` to a host interface or 0.0.0.0, `SIP_HOST` to the client-facing domain or IPv4, and `PRIVATE_NET` to an unused Docker subnet. Use an A record that resolves to the reachable address. For a VPN, check DNS and routing from inside the VPN. `AMI_PORT` defaults to 5038 inside the stack.
+| Command | Action |
+| --- | --- |
+| `./setup.sh` | Install and start services. Build locally unless images are already selected. |
+| `./setup.sh --prebuilt` | Pull images for the checked-out commit and start services |
+| `./setup.sh --configure` | Create `.env` without installing packages or starting services |
+| `./setup.sh --check` | Validate `.env` and the Compose configuration |
+| `./setup.sh --non-interactive` | Install using environment variables or the existing `.env` |
 
-Asterisk anchors audio, rewrites NAT contacts and uses symmetric RTP, rport and keepalives. Presence counts unexpired registrations. A phone that just lost connectivity may remain visible until its registration expires. Registration does not prove that the phone can receive audio.
+For unattended setup, supply `SIP_HOST`, `ADMIN_TELEGRAM_IDS` and `BOT_TOKEN` through a secret manager. The installer generates database and AMI credentials. Keep `.env` at mode `0600` and use unquoted values. Editing a password in `.env` alone leaves the PostgreSQL role unchanged.
 
-## Certificates
-
-Select `CERT_MODE` during installation. Keep the same host when renewing.
-
-- `self` creates a one-year certificate once. Check its expiration and distribute the verified public certificate. To replace it, back up and move both PEM files out of the directory, run `make up` and redistribute trust.
-- `existing` uses the PEM pair supplied by the operator. Replace both files together and check `make doctor` after five minutes.
-- `http` requires `CERT_EMAIL` and public TCP port 80 forwarded to `HTTP_PORT`. The standalone validator needs exclusive access.
-- `cloudflare` requires `CERT_EMAIL` and a private `.env.d/cloudflare.ini` with `dns_cloudflare_api_token = TOKEN` and mode 0600. Limit DNS edit access to the relevant zone. DNS validation publishes no HTTP port.
-
-Both ACME modes use the certificates profile and retain Certbot state in the acme volume. Certbot checks renewal twice a day. The PBX checks for a replacement chain every five minutes and reloads the transport. Verify the served certificate after rotation. Test renewal with `scripts/compose exec certbot certbot renew --dry-run`. Do not delete the volume during upgrade.
+Registration requires an invitation by default. Set `OPEN_REGISTRATION=yes` to allow anyone who can reach the bot to register.
 
 ## Prebuilt images
 
-GitHub Actions tests pushes and pull requests. After a successful push to `main`, the publish job uploads the two tested Linux amd64 images to `ghcr.io/staaoposten/meowsterisk-bot` and `ghcr.io/staaoposten/meowsterisk-asterisk`. Each tag is the full Git commit ID. The workflow uses GitHub's built-in token and has no access to the VPS.
+[GitHub Actions](../.github/workflows/test.yml) publishes tested Linux amd64 images to GitHub Container Registry (GHCR). Wait for the `publish` job on `main` to succeed for your commit.
 
-GitHub defaults new packages to private. The owner can [manage package visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility). For private images, use [Docker login with a classic token](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry#authenticating-to-the-container-registry) with `read:packages` and access to both packages. If the installer uses `sudo` for Docker, use `sudo docker login ghcr.io` as well. Keep registry credentials out of the application's `.env`.
+For private packages, run `docker login ghcr.io` with a GitHub username and a [classic token with `read:packages`](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry#authenticating-to-the-container-registry). Use the same privileges as Compose, for example `sudo docker login ghcr.io`.
 
-Run `./setup.sh --prebuilt` from the Git checkout with a current Docker Compose v2 plugin. The installer records the selected revision in `.env.d/images.env` after the pull succeeds. Use `make up` to reuse it. To upgrade a running installation after publication, run `git pull --ff-only && make upgrade`. This backs up the database before fetching the new images. A failed pull keeps the previous selection and stops the upgrade. A missing tag usually means the workflow is still running or that the commit was never published.
+```sh
+./setup.sh --prebuilt
+```
 
-Use the Make targets or `scripts/compose` so that Compose loads the selected images. To switch back to local builds, move `.env.d/images.env` aside and run `make up`.
+The installer saves the full commit ID in `.env.d/images.env` only after a successful pull. Use the Make targets or `scripts/compose` to keep that selection. To resume local builds, move the file aside and run `make up`.
 
-### If GHCR denies a push
+### Actions archive
 
-The test job saves an **images** artifact before publishing. Download it from the trusted `main` run within one day, extract it to `~/meow-images` on the server and use a Git checkout at that run's commit. For an existing installation, run `make backup` before changing revisions. With Docker available, run these commands from the checkout.
+If publication fails, download the **images** artifact from the trusted `main` run within one day. Extract it to `~/meow-images` on the server. Install Docker and check out the same commit. Back up an existing installation before switching revisions.
 
 ```sh
 (cd ~/meow-images && sha256sum -c SHA256SUMS) &&
@@ -46,50 +40,70 @@ sh ~/meow-images/load-images ~/meow-images/images.tar.gz &&
 ./setup.sh
 ```
 
-The loader checks both image tags, platform and revision labels before selecting the pair. It tags them locally under the names Compose expects. Plain `./setup.sh` uses that selection. The `--prebuilt` option and `make upgrade` contact GHCR. PostgreSQL and optional Certbot images still need to be available to Docker.
+The loader checks both images against the current commit. Docker may still need to pull PostgreSQL and Certbot. On a prebuilt installation, `--prebuilt` and `make upgrade` contact GHCR.
 
-The publish job pushes only the Linux amd64 manifest. The archive retains the full image index. If a package already exists, check **Package settings → Manage Actions access** and grant the workflow repository write access. [GitHub documents the package-level permissions](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility). A private package can stay private.
+If GHCR denies a push to an existing package, check [Manage Actions access](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility) for both packages. The repository needs write access.
+
+## Network and media
+
+Set `SIP_HOST` to the domain or IPv4 address phones can reach. Set `BIND_IP` to the server interface address, or `0.0.0.0` for all IPv4 interfaces. For a VPN, use the VPN address and check routing from a client.
+
+| Inbound traffic | Default port | Settings |
+| --- | --- | --- |
+| SIP over TLS | TCP 5061 | `SIP_MODE=tls`, `SIP_PROTOCOL=tcp`, `SIP_PORT=5061` |
+| SIP over UDP, optional | UDP 5060 | `SIP_MODE=udp`, `SIP_PROTOCOL=udp`, `SIP_PORT=5060` |
+| SRTP or RTP audio | UDP 10000–10199 | `RTP_START`, `RTP_END` |
+| HTTP certificate validation only | TCP 80 | `HTTP_PORT` |
+
+Allow the selected SIP transport and media range through both cloud and host firewalls. Forward the same ports through NAT and disable SIP ALG. Asterisk terminates SRTP. UDP compatibility mode sends unencrypted audio and should stay on a trusted VPN.
+
+Choose an unused Docker subnet for `PRIVATE_NET`. Keep PostgreSQL, AMI (default TCP 5038) and the Docker socket private. The bot uses outbound HTTPS for Telegram long polling.
+
+## Certificates
+
+Select `CERT_MODE` during setup. Both ACME modes require a domain and `CERT_EMAIL`.
+
+| Mode | Requirements |
+| --- | --- |
+| `self` | Default one-year certificate. Distribute the verified public certificate to clients. |
+| `existing` | Place `fullchain.pem` and the unencrypted `privkey.pem` in `.env.d/certs/`. |
+| `http` | Forward public TCP 80 to `HTTP_PORT`. Certbot needs exclusive use of the host port. |
+| `cloudflare` | Set `dns_cloudflare_api_token = TOKEN` in `.env.d/cloudflare.ini` with mode `0600`. Limit DNS edit access to the zone. |
+
+Certbot checks renewal twice daily. Preserve the `acme` volume. Test renewal with `scripts/compose exec certbot certbot renew --dry-run`.
+
+Replace existing PEM files together. Asterisk checks for changes every five minutes. Run `make doctor` after rotation. To regenerate a self-signed pair, back up and move both files, run `make up` and update client trust.
 
 ## Daily operations
 
-| Command | Use |
+| Command | Action |
 | --- | --- |
-| `make setup`, `make up` | Install or start a configured deployment using the selected images |
-| `make status`, `make logs`, `make cli` | Check services, follow logs or enter the PBX console |
-| `make doctor` | Validate settings, SIP transport, ODBC, RTP settings, DNS, AMI, TLS and Telegram |
-| `make restart`, `make down` | Restart processes or remove containers while retaining volumes |
-| `make backup` | Write a restricted PostgreSQL custom archive under `.env.d/backups/` |
-| `make restore FILE=path.dump` | Stop traffic, save a rollback dump, replace the database from a trusted archive and restart |
-| `make upgrade` | Back up, pull or build the checked-out revision and run diagnostics |
+| `make up` | Apply configuration changes |
+| `make status`, `make logs` | Inspect services or follow logs |
+| `make doctor` | Check DNS, TLS, PostgreSQL, PJSIP, AMI, RTP settings and Telegram |
+| `make cli` | Open the Asterisk console |
+| `make restart`, `make down` | Restart services or stop the stack and retain volumes |
+| `git pull --ff-only && make upgrade` | Back up, pull or build the new revision, then run diagnostics |
 
-Use `make up` to apply edited settings. After a reboot, check `make status`, `make doctor` and a real echo call. If AMI fails, verify the private subnet and the monitor secret. For one-way audio, check port forwarding, the advertised address and packet counts in `/test`. The diagnostic report expires in ten minutes. Keep verbose logs and traces private.
-
-One active room per member lasts `ROOM_MINUTES` minutes (default 60). `ROOM_LIMIT` is the maximum capacity (default 12). Call the returned room number and enter the six-digit PIN. Optional files such as `soundpacks/9000.wav` should be readable by the PBX, mono 8 kHz 16-bit PCM. Only install recordings you have permission to use.
+Set `ROOM_MINUTES` and `ROOM_LIMIT` to change conference duration and capacity. For optional playback, place licensed mono 8 kHz, 16-bit PCM WAV files in `soundpacks/`. Dial `9000` to play `soundpacks/9000.wav`.
 
 ### Recovery
 
-Copy the database archive off-host securely. Keep a separate protected copy of `.env`, the certificate and ACME state, and any local audio. Dumps contain credential digests and member data. They exclude contacts, call history and diagnostic media counters. Restored clients must re-register. Restoring an old dump can reinstate revoked credentials, so review accounts before exposing the service. When moving hosts, restore settings and certificates first, pull or build both images, then restore the archive. If restore fails, leave traffic stopped until the database and settings are consistent.
+Run `make backup` to create a dump and print its path. Store it securely off-host with `.env`, certificates, ACME state and local audio. Dumps contain member data and SIP credential digests. They exclude registrations, call history and media counters.
+
+`make restore FILE=.env.d/backups/NAME.dump` creates a rollback dump and **replaces the database**. Use only a trusted archive. Clients must register again. Review revoked accounts before reopening access. If restore fails, keep traffic stopped until the database and settings agree.
 
 ## Verification
 
-- `make test` runs installer and TLS diagnostic tests using uv. The unattended test uses simulated package and service commands.
-- `make test-integration` runs pytest and the migration round trip against disposable PostgreSQL 17 in Docker.
-- `make test-call` registers two accounts and checks a member call, its history entry and a media echo through SIPp.
-- `make test-load` registers 500 accounts and places 30 simultaneous five-second echo calls. Each call must exceed 50 received and transmitted packets at the PBX.
+| Command | Coverage |
+| --- | --- |
+| `make test` | Installer and TLS diagnostics with uv |
+| `make test-integration` | PostgreSQL 17 tests and migration round trip |
+| `make test-call` | Member call, history and echo audio |
+| `make test-load` | 500 registrations and 30 simultaneous five-second echo calls |
 
-Docker tests use a separate Compose project and a temporary database. Direct execution of integration tests truncates tables in `TEST_DATABASE_URL`. Only point it at a disposable test instance.
+Docker tests use a disposable database. Direct integration tests truncate tables in `TEST_DATABASE_URL`.
 
-### Local verification results
+Installation and reboot recovery passed on Debian 13, Ubuntu 24.04, Arch Linux and Alpine 3.23 VMs. Load tests ran locally. Telegram tests used a simulator and ACME tests used Pebble.
 
-- The Docker suite passed the PostgreSQL 17 migration round trip, an answered member call and 30 simultaneous UDP echo calls with 500 registered accounts. This measures local capacity only.
-- Ten consecutive Compose deployments used fresh databases and a local Telegram API simulator. Each passed `make doctor`, invitation and account checks, and repeat configuration with unchanged settings and certificates. A separate recovery drill verified missed-call delivery to the simulator, restored two extensions and confirmed that call history stayed excluded.
-- Debian 13, Ubuntu 24.04, Arch Linux and Alpine 3.23 VMs ran the installer and used prebuilt service images. After reboot, all three services became healthy, the TLS transport was available and a saved database record survived. In a separate Compose test, Docker automatically restarted the bot and Asterisk after each process exited. Both became healthy and passed `make doctor`.
-- A SIP client in a separate Ubuntu VM called through virtual NAT and Docker's published UDP ports. The client verified 146 matching echo packets on 600, playback audio on 601, DTMF handling on 602 and a generated test tone on 9000.
-- Certbot issued and renewed an HTTP-01 certificate against a local Pebble ACME server. In a separate test Asterisk served a replacement certificate without restarting and passed `make doctor`.
-- A live baresip registration rejected the old password after reset, accepted its replacement and rejected that replacement after revocation. A local conference admitted two callers, rejected an incorrect PIN, enforced the two-member limit and closed at expiry.
-
-### Checks on your network
-
-Call 600 from outside the Docker network. Check that the SDP connection address points to the client-facing address and the media port falls within the forwarded range. Verify the echo by ear and call a second member on another network to confirm audio in both directions. Check playback on 601, keypad input on 602 and any configured sound packs.
-
-Before release, verify polling and missed-call alerts with a real Telegram bot, exercise the selected certificate challenge with your domain and complete the [device checks](clients.md), including background ringing and network handover.
+After deployment, call `600` from another network and run `/test` within ten minutes. RX and TX count packets at Asterisk. For one-way audio, check the advertised media address and UDP forwarding. Confirm audio in both directions with another member, then test missed-call delivery and certificate renewal.

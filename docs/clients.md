@@ -1,27 +1,75 @@
-# Connecting a phone
+# Phones and Telegram
 
-Start a private chat with the bot, send `/register TOKEN` and save the password in a password manager. Use the four-digit number as both the SIP user and authentication user. Enter the host and port shown by `/mine`. Use the host name that appears on the certificate. For a private CA or self-signed certificate, verify its fingerprint through a separate trusted channel and install it on the phone if supported. Keep certificate verification enabled.
+[Meowsterisk](../README.md) · [Bot commands](#bot-commands) · [Server administration](operations.md)
 
-Choose TLS, mandatory SRTP with SDES key exchange, G.722 and PCMU or PCMA. Use RFC 4733 for DTMF. Use UDP and plain RTP only if the operator has selected UDP compatibility mode. Send SIP MESSAGE to the recipient's four-digit address for basic text messaging. Group chat, file transfers and delivery receipts are outside this service.
+## Account settings
 
-## Client checks
+Send `/register TOKEN` in a private chat with the bot. Save the password when it appears. Use `/mine` to retrieve your extensions and server settings later.
 
-On Linux loopback, Linphone CLI 5.3.105 and baresip 1.1.0 registered over TLS and completed SRTP echo calls with test audio. Linphone also sent a SIP message and called an extension registered on three baresip instances. All three rang and one answered. The message arrived on one contact. Physical-device results and MicroSIP testing are pending.
-
-The bundled self-signed generator uses a P-256 server certificate. The tested Linphone build rejected an earlier self-signed RSA certificate with CA privileges. Verify both the hostname and the trust chain when troubleshooting a handshake.
-
-| Client | Setup and checks |
+| SIP client field | Value |
 | --- | --- |
-| MicroSIP on Windows | Set SIP server and domain, login and username. Select TLS and mandatory SRTP. Check 600, 601, 602 and incoming calls. |
-| Linphone | Add a third-party SIP account. Choose the server's transport and SRTP. Check a call in both directions and a text message. |
-| baresip | Configure a SIP account with the server and port, TLS transport, authentication password and mandatory SDES. Load the G.711 and SRTP modules. Check registration, echo and DTMF. |
+| Server or domain | Host from `/mine` |
+| Port and transport | Values from `/mine`, normally TLS on TCP 5061 |
+| Username and authentication ID | Four-digit extension |
+| Password | SIP password from registration or reset |
+| Media encryption | Required SRTP with SDES |
+| Audio codecs | G.722 and G.711 (PCMU or PCMA) |
+| DTMF | RFC 4733 |
 
-For a free Android setup, try a SIP client that supports a persistent foreground service, such as baresip for Android. Allow its ongoing notification and background data. Check app-specific battery restrictions. Call after 15 and 60 minutes with the display off and repeat after Wi-Fi to cellular handover. Record OS, device, app version, network, power settings and registration count. Vendor power policies may interrupt calls.
+Keep certificate verification enabled. For a self-signed certificate, confirm its fingerprint with the administrator over a separate channel before trusting it. Use UDP and plain RTP only on a trusted network configured for that mode.
 
-Check `/devices` for up to three registrations. Ring all devices, answer one and verify that the others stop. Test outside the server's LAN. On 600, speak and press #, then repeat `/test`. Packet counts describe the PBX side. Listen for actual echo and check both directions with another member.
+## Calls and messages
 
-## Push feasibility
+| Number | Service |
+| --- | --- |
+| `600` | Echo. Speak, listen and press `#` to finish. |
+| `601` | Audio playback |
+| `602` | Keypad test. Enter digits and press `#` for playback. |
+| `1000–1999` | Conference rooms |
+| `2000–8999` | Member extensions |
+| `9000–9099` | Optional recordings |
+| `9100–9999` | Reserved |
 
-[Apple's PushKit guidance](https://developer.apple.com/documentation/pushkit/responding-to-voip-notifications-from-pushkit) describes how incoming VoIP pushes wake a suspended client. A SIP registration alone cannot guarantee iOS background ringing. Telegram missed-call alerts arrive after a call ends.
+Dial an extension to ring all registered devices. For text messages, send a SIP MESSAGE to the same number.
 
-[Flexisip in Push Gateway mode](https://www.linphone.org/en/flexisip-sip-server/) could front Asterisk, handle device registrations and route push requests through APNs or Firebase. This needs a compatible app and push credentials or a provider agreement. [Linphone documents the scope of its hosted push support](https://www.linphone.org/en/features/) and [professional external integration](https://www.linphone.org/en/news/release-flexisip-account-manager-2-0/). The stack ships without a push service. Before deploying a gateway, arrange app authorization, test registration refresh after wakeup and verify that forking, cancellation and credential changes propagate to the gateway.
+Use `/room 4` for a four-person conference. Share the number and six-digit PIN privately. Each member can have one active room. The defaults are 60 minutes and 12 participants.
+
+## Bot commands
+
+Brackets mark optional arguments. Replace `ID` with a numeric Telegram user ID and `NUMBER` with a SIP extension.
+
+| Member command | Action |
+| --- | --- |
+| `/start`, `/help`, `/menu` | Show your Telegram ID and commands |
+| `/lang en`, `/lang ru` | Select English or Russian |
+| `/register TOKEN [PASSWORD]` | Redeem an invitation |
+| `/mine`, `/devices [PAGE]` | Show account settings or registered devices |
+| `/reset NUMBER [PASSWORD]` | Change the password and clear all device registrations |
+| `/book [PAGE]`, `/find QUERY` | Browse the directory or search by name or number |
+| `/online [PAGE]` | List members with active registrations |
+| `/hide on`, `/hide off` | Hide or show your directory entry |
+| `/history [PAGE]` | View your calls from the last seven days |
+| `/notify on`, `/notify off` | Enable or disable missed-call alerts |
+| `/room [CAPACITY]` | Create a room or retrieve the current one |
+| `/test` | Check registration and recent echo traffic |
+
+With open registration, use `/register` or `/register - PASSWORD`. Custom passwords require 12–64 printable ASCII characters without spaces. Delete password messages after saving them. Update every device after a reset.
+
+| Administrator command | Action |
+| --- | --- |
+| `/invite` | Create a single-use invitation valid for 24 hours |
+| `/assign ID [NUMBER]` | Assign a new or additional extension |
+| `/revoke NUMBER` | Remove one extension |
+| `/block ID` | Remove the member’s extensions and room, then block registration |
+| `/unblock ID` | Allow registration again without restoring extensions |
+| `/accounts [PAGE]` | List extensions and owners |
+| `/status` | Check Asterisk connectivity and the extension count |
+
+The administrator receives the initial password for a direct assignment. The member should reset it before use.
+
+## Client compatibility
+
+Linphone CLI 5.3.105 and baresip 1.1.0 passed local TLS and SRTP echo tests on Linux. Tests also covered SIP messaging and simultaneous ringing on three devices. MicroSIP on Windows and physical mobile devices remain unverified.
+
+- **Android** — Allow background data and foreground service notifications. Test incoming calls with the screen off and after switching from Wi-Fi to mobile data.
+- **iOS** — Background ringing is unreliable without [VoIP push](https://developer.apple.com/documentation/pushkit/responding-to-voip-notifications-from-pushkit). Meowsterisk includes no push gateway. [Flexisip](https://www.linphone.org/en/flexisip-sip-server/) requires a compatible client and push credentials.
