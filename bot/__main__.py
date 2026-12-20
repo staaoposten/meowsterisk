@@ -7,6 +7,7 @@ from aiogram.types import Message
 from sqlalchemy.exc import SQLAlchemyError
 
 from bot.commands import dispatch
+from bot.community import maintain
 from bot.database import engine
 
 
@@ -30,9 +31,12 @@ async def main():
     dispatcher.message.register(respond, F.chat.type == "private", F.text)
     async with Bot(os.environ["BOT_TOKEN"]) as bot:
         await bot.delete_webhook()
+        cleanup = asyncio.create_task(maintain(bot, db))
         try:
             await dispatcher.start_polling(bot, db=db)
         finally:
+            cleanup.cancel()
+            await asyncio.gather(cleanup, return_exceptions=True)
             await db.dispose()
 
 

@@ -3,6 +3,7 @@ import os
 from sqlalchemy import text
 
 from bot.accounts import Rejected, allocate, invite, moderate, reset, telegram_id
+from bot.community import directory
 from bot.doctor import manager
 
 ERRORS = {
@@ -28,6 +29,11 @@ def help_text(ru, admin):
         else "Private SIP network. Save your password when shown and keep it private.\n"
         "/register [invitation] [password]\n/mine — my numbers\n"
         "/reset number [password] — change password\n/lang ru — Русский"
+    )
+    guide += (
+        "\n/find имя или номер · /book · /online · /devices\n/history · /hide on|off · /notify on|off"
+        if ru
+        else "\n/find name or number · /book · /online · /devices\n/history · /hide on|off · /notify on|off"
     )
     if admin:
         guide += (
@@ -86,6 +92,17 @@ async def dispatch(db, uid, name, message, language):
                 return f"ID {uid}\n" + help_text(ru, admin)
             if command == "start" and args:
                 command = "register"
+            if command in (
+                "book",
+                "find",
+                "online",
+                "history",
+                "devices",
+                "hide",
+                "notify",
+            ):
+                offset = 0 if command in ("find", "hide", "notify") else page(args)
+                return await directory(conn, uid, command, args, offset, ru)
             if command == "mine":
                 numbers = await conn.scalars(
                     text(

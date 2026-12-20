@@ -12,6 +12,6 @@ async def db():
         pytest.skip("Set TEST_DATABASE_URL to a disposable migrated database")
     engine = create_async_engine(url)
     async with engine.begin() as conn:
-        await conn.execute(text("TRUNCATE members, invitations CASCADE"))
+        await conn.execute(text("TRUNCATE members, invitations, calls CASCADE"))
     yield engine
     await engine.dispose()
