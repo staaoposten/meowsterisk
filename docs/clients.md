@@ -16,7 +16,6 @@ Send `/register TOKEN` in a private chat with the bot. Save the password when it
 | Audio codecs | G.722 and G.711 (PCMU or PCMA) |
 | DTMF | RFC 4733 |
 
-Keep certificate verification enabled. For a self-signed certificate, confirm its fingerprint with the administrator over a separate channel before trusting it. Use UDP and plain RTP only on a trusted network configured for that mode.
 
 ## Calls and messages
 
@@ -36,7 +35,6 @@ Use `/room 4` for a four-person conference. Share the number and six-digit PIN p
 
 ## Bot commands
 
-Brackets mark optional arguments. Replace `ID` with a numeric Telegram user ID and `NUMBER` with a SIP extension.
 
 | Member command | Action |
 | --- | --- |
@@ -53,7 +51,7 @@ Brackets mark optional arguments. Replace `ID` with a numeric Telegram user ID a
 | `/room [CAPACITY]` | Create a room or retrieve the current one |
 | `/test` | Check registration and recent echo traffic |
 
-With open registration, use `/register` or `/register - PASSWORD`. Custom passwords require 12–64 printable ASCII characters without spaces. Delete password messages after saving them. Update every device after a reset.
+With open registration, use `/register` or `/register - PASSWORD`. Custom passwords require 12–64 characters without spaces.
 
 | Administrator command | Action |
 | --- | --- |
@@ -64,8 +62,6 @@ With open registration, use `/register` or `/register - PASSWORD`. Custom passwo
 | `/unblock ID` | Allow registration again without restoring extensions |
 | `/accounts [PAGE]` | List extensions and owners |
 | `/status` | Check Asterisk connectivity and the extension count |
-
-The administrator receives the initial password for a direct assignment. The member should reset it before use.
 
 ## Client compatibility
 
