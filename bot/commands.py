@@ -1,3 +1,4 @@
+import asyncio
 import os
 
 from sqlalchemy import text
@@ -50,7 +51,7 @@ def help_text(ru, admin):
     return guide
 
 
-def details(ru):
+def details():
     mode = "TLS + SRTP (SDES)" if os.environ["SIP_MODE"] == "tls" else "UDP + RTP ⚠"
     return f"{os.environ['SIP_HOST']}:{os.environ['SIP_PORT']} · {mode}"
 
@@ -58,7 +59,13 @@ def details(ru):
 def page(args):
     if not args:
         return 0
-    if len(args) != 1 or not args[0].isdigit() or len(args[0]) > 4 or int(args[0]) < 1:
+    if (
+        len(args) != 1
+        or not args[0].isascii()
+        or not args[0].isdecimal()
+        or len(args[0]) > 4
+        or int(args[0]) < 1
+    ):
         raise Rejected("usage")
     return (int(args[0]) - 1) * 25
 
@@ -119,7 +126,7 @@ async def dispatch(db, uid, name, message, language):
                     ),
                     {"id": uid},
                 )
-                return details(ru) + "\n" + (", ".join(numbers) or "—")
+                return details() + "\n" + (", ".join(numbers) or "—")
             if admin and command == "invite":
                 token = await invite(conn)
                 return ("24 ч" if ru else "24 h") + f" · /register {token}"
@@ -138,7 +145,7 @@ async def dispatch(db, uid, name, message, language):
                 return "\n".join(f"{n} · ID {owner}" for n, owner in rows) or "—"
             if admin and command == "status":
                 count = await conn.scalar(text("SELECT count(*) FROM extensions"))
-                await manager()
+                await asyncio.wait_for(manager(), 8)
                 return f"AMI OK · SIP {count}"
             if command == "register" and len(args) <= 2:
                 token = args[0] if args else ""
@@ -159,6 +166,6 @@ async def dispatch(db, uid, name, message, language):
             else:
                 raise Rejected("usage")
             label = "Сохраните пароль сейчас" if ru else "Save this password now"
-            return f"{details(ru)}\nSIP {number}\n{label} · {password}"
+            return f"{details()}\nSIP {number}\n{label} · {password}"
     except Rejected as exc:
         return ERRORS[str(exc)][ru]

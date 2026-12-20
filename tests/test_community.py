@@ -56,3 +56,32 @@ async def test_rooms_and_media(db, monkeypatch):
     async with db.connect() as conn:
         assert not await conn.scalar(text("SELECT count(*) FROM rooms"))
     assert "Two-way RTP" in await send("/test")
+
+
+async def test_delivery_and_opt_out(db, monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from bot.community import deliver
+
+    monkeypatch.setenv("ADMIN_TELEGRAM_IDS", "1")
+    bot = AsyncMock()
+    async with db.begin() as conn:
+        for i in [1, 2]:
+            await allocate(conn, i, admin=True, number=str(2000 + i))
+    await dispatch(db, 2, "User", "/notify on", "en")
+
+    async def missed():
+        async with db.begin() as conn:
+            await conn.execute(text("SELECT begin_call('2001','2002')"))
+            await conn.execute(text("UPDATE calls SET result='OFFLINE'"))
+
+    await missed()
+    await deliver(bot, db)
+    await deliver(bot, db)
+    bot.send_message.assert_awaited_once_with(
+        2, "Missed call · 2001 → 2002", protect_content=True
+    )
+    await missed()
+    await dispatch(db, 2, "User", "/notify off", "en")
+    await dispatch(db, 2, "User", "/notify on", "en")
+    assert not await pending(db)

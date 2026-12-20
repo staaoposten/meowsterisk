@@ -1,7 +1,11 @@
 import asyncio
 import logging
 
-from aiogram.exceptions import TelegramAPIError, TelegramForbiddenError
+from aiogram.exceptions import (
+    TelegramAPIError,
+    TelegramBadRequest,
+    TelegramForbiddenError,
+)
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -25,6 +29,11 @@ async def directory(conn, uid, command, args, offset, ru):
             text(f"UPDATE members SET {column}=:on WHERE id=:id"),
             dict(params, on=args == ["on"]),
         )
+        if command == "notify" and args == ["off"]:
+            await conn.execute(
+                text("UPDATE calls SET pending=false WHERE recipient=:id AND pending"),
+                params,
+            )
         return "OK"
     if command == "history":
         rows = await conn.execute(
@@ -99,24 +108,28 @@ async def pending(db):
         ).all()
 
 
+async def deliver(bot, db):
+    for call in await pending(db):
+        label = "Пропущенный вызов" if call.lang == "ru" else "Missed call"
+        try:
+            await bot.send_message(
+                call.recipient,
+                f"{label} · {call.src} → {call.dst}",
+                protect_content=True,
+            )
+        except (TelegramForbiddenError, TelegramBadRequest):
+            pass
+        async with db.begin() as conn:
+            await conn.execute(
+                text("UPDATE calls SET pending=false WHERE id=:id"),
+                {"id": call.id},
+            )
+
+
 async def maintain(bot, db):
     while True:
         try:
-            for call in await pending(db):
-                label = "Пропущенный вызов" if call.lang == "ru" else "Missed call"
-                try:
-                    await bot.send_message(
-                        call.recipient,
-                        f"{label} · {call.src} → {call.dst}",
-                        protect_content=True,
-                    )
-                except TelegramForbiddenError:
-                    pass
-                async with db.begin() as conn:
-                    await conn.execute(
-                        text("UPDATE calls SET pending=false WHERE id=:id"),
-                        {"id": call.id},
-                    )
+            await deliver(bot, db)
         except (SQLAlchemyError, TelegramAPIError) as exc:
             logging.getLogger(__name__).warning(
                 "Maintenance failed (%s)", type(exc).__name__

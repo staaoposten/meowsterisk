@@ -104,6 +104,10 @@ async def moderate(conn, command, value):
     )
     if args["blocked"]:
         await conn.execute(text("DELETE FROM extensions WHERE owner=:id"), args)
+        await conn.execute(text("DELETE FROM rooms WHERE owner=:id"), args)
+        await conn.execute(
+            text("UPDATE calls SET pending=false WHERE recipient=:id AND pending"), args
+        )
 
 
 def telegram_id(value):

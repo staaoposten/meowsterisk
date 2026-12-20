@@ -3,7 +3,12 @@ import logging
 import os
 
 from aiogram import Bot, Dispatcher, F
-from aiogram.types import Message
+from aiogram.types import (
+    CallbackQuery,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    Message,
+)
 from sqlalchemy.exc import SQLAlchemyError
 
 from bot.commands import dispatch
@@ -12,22 +17,42 @@ from bot.database import engine
 
 
 async def respond(message: Message, db):
-    user = message.from_user
-    if not message.text.strip():
-        return
+    if message.text.strip():
+        await answer(message, message.from_user, message.text, db)
+
+
+async def refresh(query: CallbackQuery, db):
+    await query.answer()
+    if (
+        isinstance(query.message, Message)
+        and query.message.chat.id == query.from_user.id
+    ):
+        await answer(query.message, query.from_user, "/test", db)
+
+
+async def answer(message, user, command, db):
     try:
-        reply = await dispatch(
-            db, user.id, user.full_name, message.text, user.language_code
-        )
+        reply = await dispatch(db, user.id, user.full_name, command, user.language_code)
     except (OSError, SQLAlchemyError) as exc:
         logging.getLogger(__name__).error("Command failed (%s)", type(exc).__name__)
         reply = "Ошибка сервиса" if user.language_code == "ru" else "Service error"
-    await message.answer(reply, protect_content=True)
+    keyboard = None
+    if command.split()[0].split("@")[0] in (
+        "/test",
+        "/start",
+        "/help",
+        "/menu",
+        "/lang",
+    ):
+        button = InlineKeyboardButton(text="↻  /test", callback_data="test")
+        keyboard = InlineKeyboardMarkup(inline_keyboard=[[button]])
+    await message.answer(reply, protect_content=True, reply_markup=keyboard)
 
 
 async def main():
     db = engine()
     dispatcher = Dispatcher()
+    dispatcher.callback_query.register(refresh, F.data == "test")
     dispatcher.message.register(respond, F.chat.type == "private", F.text)
     async with Bot(os.environ["BOT_TOKEN"]) as bot:
         await bot.delete_webhook()
