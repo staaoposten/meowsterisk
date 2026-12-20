@@ -5,7 +5,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential curl wget ca-certificates patch pkg-config python3 bzip2 \
     libjansson-dev libedit-dev libxml2-dev uuid-dev libsqlite3-dev libssl-dev \
     libncurses-dev libsrtp2-dev unixodbc-dev libcurl4-openssl-dev \
-    unixodbc odbc-postgresql  && \
+    unixodbc odbc-postgresql diffutils file xz-utils && \
     curl -fsSL "https://downloads.asterisk.org/pub/telephony/asterisk/releases/asterisk-${AST_VERSION}.tar.gz" -o /tmp/ast.tar.gz && \
     echo "$AST_SHA256  /tmp/ast.tar.gz" | sha256sum -c - && \
     mkdir /tmp/build && tar xzf /tmp/ast.tar.gz --strip-components=1 -C /tmp/build && \

@@ -27,8 +27,8 @@ port=$AMI_PORT
 secret=$AMI_SECRET
 deny=0.0.0.0/0
 permit=$PRIVATE_NET
-read=system,call,reporting
-write=system,reporting
+read=none
+write=none
 END
 cat >rtp.conf <<END
 [general]
