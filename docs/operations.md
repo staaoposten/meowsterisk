@@ -36,6 +36,20 @@ Run `./setup.sh --prebuilt` from the Git checkout with a current Docker Compose 
 
 Use the Make targets or `scripts/compose` so that Compose loads the selected images. To switch back to local builds, move `.env.d/images.env` aside and run `make up`.
 
+### If GHCR denies a push
+
+The test job saves an **images** artifact before publishing. Download it from the trusted `main` run within one day, extract it to `~/meow-images` on the server and use a Git checkout at that run's commit. For an existing installation, run `make backup` before changing revisions. With Docker available, run these commands from the checkout.
+
+```sh
+(cd ~/meow-images && sha256sum -c SHA256SUMS) &&
+sh ~/meow-images/load-images ~/meow-images/images.tar.gz &&
+./setup.sh
+```
+
+The loader checks both image tags, platform and revision labels before selecting the pair. It tags them locally under the names Compose expects. Plain `./setup.sh` uses that selection. The `--prebuilt` option and `make upgrade` contact GHCR. PostgreSQL and optional Certbot images still need to be available to Docker.
+
+The publish job pushes only the Linux amd64 manifest. The archive retains the full image index. If a package already exists, check **Package settings → Manage Actions access** and grant the workflow repository write access. [GitHub documents the package-level permissions](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility). A private package can stay private.
+
 ## Daily operations
 
 | Command | Use |

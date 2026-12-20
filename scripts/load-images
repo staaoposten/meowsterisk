@@ -1,0 +1,44 @@
+#!/bin/sh
+set -eu
+umask 077
+
+# The loader can also be run from an extracted Actions artifact.
+if [ ! -f compose.prebuilt.yaml ] || [ "$#" -ne 1 ]; then
+    echo "Run 'sh scripts/load-images /path/to/images.tar.gz' from the Meowsterisk checkout." >&2
+    exit 2
+fi
+revision=$(git rev-parse --verify HEAD)
+archive=$1
+if docker info >/dev/null 2>&1; then
+    set -- docker
+elif command -v sudo >/dev/null 2>&1; then
+    set -- sudo docker
+elif command -v doas >/dev/null 2>&1; then
+    set -- doas docker
+else
+    echo "Start Docker and check access to the daemon." >&2
+    exit 1
+fi
+
+loaded=$("$@" load -i "$archive")
+printf '%s\n' "$loaded"
+format='{{.Os}}/{{.Architecture}} {{index .Config.Labels "org.opencontainers.image.revision"}}'
+for service in bot asterisk; do
+    image="meow-$service:$revision"
+    if ! printf '%s\n' "$loaded" | grep -Fxq "Loaded image: $image" ||
+        ! actual=$("$@" image inspect --format "$format" "$image") ||
+        [ "$actual" != "linux/amd64 $revision" ]; then
+        echo "Expected both Linux amd64 images from commit $revision. Check the Actions run and checkout." >&2
+        exit 1
+    fi
+done
+for service in bot asterisk; do
+    "$@" tag "meow-$service:$revision" "ghcr.io/staaoposten/meowsterisk-$service:$revision"
+done
+
+mkdir -p .env.d
+tmp=$(mktemp .env.d/images.XXXXXXXX)
+trap 'rm -f "$tmp"' EXIT
+printf 'MEOW_REVISION=%s\n' "$revision" >"$tmp"
+mv "$tmp" .env.d/images.env
+echo "Selected $revision. Run ./setup.sh without --prebuilt to use the loaded images."

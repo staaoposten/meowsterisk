@@ -28,12 +28,19 @@ jobs:
         run: make test-call test-load
       - name: Save tested images
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: docker save "meow-bot:$GITHUB_SHA" "meow-asterisk:$GITHUB_SHA" | gzip -1 > images.tar.gz
+        shell: bash
+        run: |
+          docker save "meow-bot:$GITHUB_SHA" "meow-asterisk:$GITHUB_SHA" | gzip -1 > images.tar.gz
+          cp scripts/load-images load-images
+          sha256sum images.tar.gz load-images > SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
           name: images
-          path: images.tar.gz
+          path: |
+            images.tar.gz
+            load-images
+            SHA256SUMS
           compression-level: 0
           retention-days: 1
 
@@ -48,7 +55,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: images
-      - run: docker load -i images.tar.gz
+      - run: sha256sum -c SHA256SUMS && docker load -i images.tar.gz
       - name: Publish the tested revision to GHCR
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -57,5 +64,8 @@ jobs:
           for service in bot asterisk; do
             image="ghcr.io/${GITHUB_REPOSITORY,,}-$service:$GITHUB_SHA"
             docker tag "meow-$service:$GITHUB_SHA" "$image"
-            docker push "$image"
+            if ! docker push --platform linux/amd64 "$image"; then
+              echo "::error::Failed to publish $image. For a denial, check the package's Manage Actions access for $GITHUB_REPOSITORY. The images artifact is available for manual installation."
+              exit 1
+            fi
           done
