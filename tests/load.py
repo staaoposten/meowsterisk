@@ -97,9 +97,8 @@ async def paired_call(path, db, password):
     peer = await asyncio.create_subprocess_exec(
         "sipp",
         "-trace_err",
-        "-aa",
-        "-sn",
-        "uas",
+        "-sf",
+        str(SCENARIO.with_name("peer.xml")),
         "-i",
         ip,
         "-mi",
@@ -109,8 +108,6 @@ async def paired_call(path, db, password):
         "24999",
         "-mp",
         "28000",
-        "-m",
-        "1",
         "-timeout",
         "20s",
         "-timeout_error",
@@ -120,7 +117,31 @@ async def paired_call(path, db, password):
         stderr=asyncio.subprocess.PIPE,
     )
     try:
-        await asyncio.sleep(0.5)
+        # Exercise the OPTIONS-before-INVITE race and wait for the peer to listen.
+        probe = await asyncio.create_subprocess_exec(
+            "sipp",
+            f"{ip}:24999",
+            "-sf",
+            str(SCENARIO.with_name("options.xml")),
+            "-i",
+            ip,
+            "-p",
+            "24998",
+            "-cp",
+            "27001",
+            "-m",
+            "1",
+            "-timeout",
+            "3s",
+            "-timeout_error",
+            "-nostdin",
+            cwd=path,
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        _, err = await probe.communicate()
+        if probe.returncode:
+            raise RuntimeError(f"Peer readiness failed: {err.decode()[-900:]}")
         await call(path, "2000", password, 0, scenario)
         _, err = await peer.communicate()
         if peer.returncode:
