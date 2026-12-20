@@ -4,7 +4,7 @@
 
 ## Installation
 
-Run commands from the repository root. The installer supports `apt-get`, `pacman` and `apk` with systemd or OpenRC. It uses root, `sudo` or `doas` to install dependencies and enable Docker. Use Docker Compose v2.
+Run commands from the repository root. The installer supports `apt-get`, `pacman` and `apk` with systemd or OpenRC. It uses root, `sudo` or `doas` to install dependencies and enable Docker.
 
 | Command | Action |
 | --- | --- |
@@ -14,13 +14,12 @@ Run commands from the repository root. The installer supports `apt-get`, `pacman
 | `./setup.sh --check` | Validate `.env` and the Compose configuration |
 | `./setup.sh --non-interactive` | Install using environment variables or the existing `.env` |
 
-For unattended setup, supply `SIP_HOST`, `ADMIN_TELEGRAM_IDS` and `BOT_TOKEN` through a secret manager. The installer generates database and AMI credentials. Keep `.env` at mode `0600` and use unquoted values. Editing a password in `.env` alone leaves the PostgreSQL role unchanged.
 
 Registration requires an invitation by default. Set `OPEN_REGISTRATION=yes` to allow anyone who can reach the bot to register.
 
 ## Prebuilt images
 
-[GitHub Actions](../.github/workflows/test.yml) publishes tested Linux amd64 images to GitHub Container Registry (GHCR). Wait for the `publish` job on `main` to succeed for your commit.
+[GitHub Actions](../.github/workflows/test.yml) publishes tested Linux amd64 images to GHCR. Wait for the `publish` job on `main` to succeed for your commit.
 
 For private packages, run `docker login ghcr.io` with a GitHub username and a [classic token with `read:packages`](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry#authenticating-to-the-container-registry). Use the same privileges as Compose, for example `sudo docker login ghcr.io`.
 
