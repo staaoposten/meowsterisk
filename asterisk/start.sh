@@ -61,6 +61,14 @@ allow_reload=yes
 END
     cp /certs/fullchain.pem /certs/privkey.pem .
     chown asterisk ./*.pem
+    (
+        while sleep 300; do
+            cmp -s /certs/fullchain.pem fullchain.pem && continue
+            cp /certs/privkey.pem /certs/fullchain.pem .
+            chown asterisk ./*.pem
+            asterisk -rx "module reload res_pjsip.so"
+        done
+    ) &
 fi
 chown asterisk /etc/odbc.ini ./*.conf
 exec asterisk -f -U asterisk -G asterisk

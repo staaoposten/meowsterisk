@@ -1,0 +1,4 @@
+services:
+  certbot:
+    ports:
+      - "${BIND_IP}:${HTTP_PORT}:80"

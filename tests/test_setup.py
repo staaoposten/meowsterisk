@@ -13,6 +13,7 @@ def test_setup(tmp_path):
     shutil.copy("scripts/validate.awk", tmp_path / "scripts")
     result = subprocess.run(
         ["./setup.sh", "--configure"],
+        check=False,
         cwd=tmp_path,
         input="10.1.2.3\n123,456\n123:test\nudp\n",
         text=True,

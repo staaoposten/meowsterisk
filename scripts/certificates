@@ -1,0 +1,25 @@
+#!/bin/sh
+set -eu
+umask 077
+get() { sed -n "s/^$1=//p" .env; }
+[ "$(get SIP_MODE)" = tls ] || exit 0
+host=$(get SIP_HOST)
+dir=.env.d/certs
+mkdir -p "$dir"
+case $(get CERT_MODE) in
+    self)
+        if [ ! -e "$dir/privkey.pem" ] && [ ! -e "$dir/fullchain.pem" ]; then
+            case "$host" in *[!0-9.]*) kind=DNS ;; *) kind=IP ;; esac
+            openssl req -x509 -nodes -newkey rsa:3072 -days 365 -subj "/CN=$host" \
+                -addext "subjectAltName=$kind:$host" -keyout "$dir/privkey.pem" -out "$dir/fullchain.pem"
+        fi ;;
+    existing) ;;
+    http|cloudflare)
+        scripts/compose run --rm --service-ports certbot issue ;;
+    *) exit 1 ;;
+esac
+if [ "$(get CERT_MODE)" = http ] || [ "$(get CERT_MODE)" = cloudflare ]; then exit 0; fi
+openssl x509 -in "$dir/fullchain.pem" -checkend 0 -noout
+openssl x509 -in "$dir/fullchain.pem" -pubkey -noout >"$dir/public.tmp"
+openssl pkey -in "$dir/privkey.pem" -pubout | cmp - "$dir/public.tmp"
+rm -f "$dir/public.tmp"

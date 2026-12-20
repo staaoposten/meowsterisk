@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+./setup.sh --check
+dc=scripts/compose
+$dc ps
+pbx() { $dc exec -T asterisk asterisk -rx "$1"; }
+pbx 'core show version' | grep 'Asterisk 22'
+pbx 'pjsip show transports' | grep 'transport '
+pbx 'odbc show meow' | grep -E "active connections: [1-9]"
+pbx 'module show like res_config_odbc' | grep Running
+pbx 'rtp show settings'
+if grep -q '^SIP_MODE=tls$' .env; then
+    $dc exec -T asterisk cat /etc/asterisk/fullchain.pem | $dc exec -T bot sh -c 'cat >/tmp/fullchain.pem'
+fi
+$dc exec -T bot python -m bot.doctor

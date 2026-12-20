@@ -1,4 +1,20 @@
 services:
+  certbot:
+    image: certbot/dns-cloudflare:v5.4.0
+    profiles: [certificates]
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/acme"]
+    command: ["renew"]
+    environment:
+      CERT_MODE: ${CERT_MODE}
+      CERT_EMAIL: ${CERT_EMAIL}
+      SIP_HOST: ${SIP_HOST}
+    volumes:
+      - ./scripts/acme:/acme:ro
+      - ./.env.d:/state
+      - acme:/etc/letsencrypt
+
+
   db:
     image: postgres:17-alpine
     restart: unless-stopped
@@ -81,4 +97,5 @@ networks:
       config:
         - subnet: ${PRIVATE_NET}
 volumes:
+  acme:
   database:

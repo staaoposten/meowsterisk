@@ -1,0 +1,24 @@
+#!/bin/sh
+set -eu
+umask 077
+deploy() {
+    for name in privkey fullchain; do
+        cp "/etc/letsencrypt/live/meow/$name.pem" "/state/certs/$name.new"
+        mv "/state/certs/$name.new" "/state/certs/$name.pem"
+    done
+}
+if [ "$1" = issue ]; then
+    case "$CERT_MODE" in
+        http) set -- --standalone ;;
+        cloudflare) set -- --dns-cloudflare --dns-cloudflare-credentials /state/cloudflare.ini --dns-cloudflare-propagation-seconds 60 ;;
+        *) exit 1 ;;
+    esac
+    certbot certonly --non-interactive --agree-tos --email "$CERT_EMAIL" --keep-until-expiring \
+        --cert-name meow -d "$SIP_HOST" "$@"
+    deploy
+    exit
+fi
+while :; do
+    sleep 43200
+    certbot renew --cert-name meow --quiet && deploy
+done

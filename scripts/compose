@@ -2,6 +2,9 @@
 set -eu
 if grep -Eq "^CERT_MODE=(http|cloudflare)$" .env && grep -q "^SIP_MODE=tls$" .env; then
     set -- --profile certificates "$@"
+    if grep -q "^CERT_MODE=http$" .env; then
+        set -- -f compose.yaml -f compose.http.yaml "$@"
+    fi
 fi
 if docker info >/dev/null 2>&1; then
     exec docker compose "$@"
