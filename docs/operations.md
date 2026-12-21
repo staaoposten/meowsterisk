@@ -58,6 +58,17 @@ Allow the selected SIP transport and media range through both cloud and host fir
 
 Choose an unused Docker subnet for `PRIVATE_NET`. Keep PostgreSQL, AMI (default TCP 5038) and the Docker socket private. The bot uses outbound HTTPS for Telegram long polling.
 
+### Telegram connectivity
+
+The bot health check confirms that database setup finished. The bot retries temporary Telegram startup failures with increasing delays up to one minute and respects longer rate limits from Telegram. Check `scripts/compose logs --tail=30 bot` for retries. Once the host is stable, compare HTTPS access from the host and the bot network without sending your token.
+
+```sh
+curl -IsS --max-time 10 https://api.telegram.org/ | head -1
+scripts/compose run --rm --no-deps bot python -c 'from http.client import HTTPSConnection; c = HTTPSConnection("api.telegram.org", timeout=10); c.request("HEAD", "/"); print(c.getresponse().status)'
+```
+
+An HTTP redirect confirms that the endpoint replied. Run `make doctor` to check the bot credentials and the rest of the stack.
+
 ## Certificates
 
 Select `CERT_MODE` during setup. Both ACME modes require a domain and `CERT_EMAIL`.

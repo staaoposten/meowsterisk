@@ -3,6 +3,11 @@ import logging
 import os
 
 from aiogram import Bot, Dispatcher, F
+from aiogram.exceptions import (
+    TelegramNetworkError,
+    TelegramRetryAfter,
+    TelegramServerError,
+)
 from aiogram.types import (
     CallbackQuery,
     InlineKeyboardButton,
@@ -49,13 +54,36 @@ async def answer(message, user, command, db):
     await message.answer(reply, protect_content=True, reply_markup=keyboard)
 
 
+async def prepare_polling(bot):
+    delay = 2
+    while True:
+        try:
+            # aiogram caches this lookup for its first polling request.
+            await bot.me()
+            await bot.delete_webhook()
+            return
+        except TelegramRetryAfter as exc:
+            wait = max(1, exc.retry_after)
+            reason = "rate limited"
+        except (TelegramNetworkError, TelegramServerError) as exc:
+            wait = delay
+            delay = min(delay * 2, 60)
+            reason = type(exc).__name__
+        logging.getLogger(__name__).warning(
+            "Telegram startup failed (%s). Retrying api.telegram.org in %ds",
+            reason,
+            wait,
+        )
+        await asyncio.sleep(wait)
+
+
 async def main():
-    db = engine()
     dispatcher = Dispatcher()
     dispatcher.callback_query.register(refresh, F.data == "test")
     dispatcher.message.register(respond, F.chat.type == "private", F.text)
     async with Bot(os.environ["BOT_TOKEN"]) as bot:
-        await bot.delete_webhook()
+        await prepare_polling(bot)
+        db = engine()
         cleanup = asyncio.create_task(maintain(bot, db))
         try:
             await dispatcher.start_polling(bot, db=db)
