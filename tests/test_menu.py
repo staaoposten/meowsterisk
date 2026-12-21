@@ -1,3 +1,4 @@
+import wave
 from itertools import count
 
 import pytest
@@ -8,6 +9,7 @@ from sqlalchemy import text
 
 from bot.__main__ import create_dispatcher
 from bot.commands import dispatch, greeting
+from bot.sounds import recordings
 
 
 @pytest.fixture
@@ -107,6 +109,8 @@ async def test_guest_and_member_start(chat):
         "Numbers",
         "Online",
         "Settings",
+        "Funny sounds",
+        "/sounds",
         "hi",
     ):
         reply = await chat(message, 2)
@@ -124,6 +128,50 @@ async def test_guest_and_member_start(chat):
     assert welcome.link_preview_options.is_disabled
     assert buttons(welcome) == HOME
     assert welcome.reply_markup.is_persistent and welcome.reply_markup.resize_keyboard
+
+
+def write_clip(path, rate=8000):
+    with wave.open(str(path), "wb") as clip:
+        clip.setparams((1, 2, rate, 0, "NONE", ""))
+        clip.writeframes(b"\x00\x00" * rate)
+
+
+def test_recordings(tmp_path):
+    assert recordings(tmp_path / "missing") == []
+    write_clip(tmp_path / "9099.wav")
+    write_clip(tmp_path / "9000.wav")
+    assert recordings(tmp_path) == ["9000 · 0:01", "9099 · 0:01"]
+    write_clip(tmp_path / "9001.wav", rate=44100)
+    write_clip(tmp_path / "9100.wav")
+    write_clip(tmp_path / "8999.wav")
+    (tmp_path / "9002.wav").write_bytes(b"broken")
+    (tmp_path / "9003.wav").symlink_to(tmp_path / "9000.wav")
+    (tmp_path / "numbersbot.txt").write_text(
+        " [9000]\r\n9000 - Мяу\r\n [9004]\r\n9004 - Missing\r\n"
+    )
+    assert recordings(tmp_path) == ["9000 · Мяу · 0:01", "9099 · 0:01"]
+
+
+@pytest.mark.integration
+async def test_funny_sounds(chat, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    pack = tmp_path / "soundpacks"
+    pack.mkdir()
+    await chat("/assign 2 8500")
+    assert "Funny sounds" in buttons(await chat("Numbers", 2))
+    assert "No sounds" in (await chat("Funny sounds", 2)).text
+    for number in range(9000, 9026):
+        write_clip(pack / f"{number}.wav")
+    (pack / "numbersbot.txt").write_text("9000 - Meow\n")
+    first = await chat("Funny sounds", 2)
+    assert "9000 · Meow" in first.text and "9025" not in first.text
+    assert "Next ›" in buttons(first)
+    assert "9025" in (await chat("Next ›", 2)).text
+    assert (await chat("‹ Previous", 2)).text == first.text
+    await chat("Русский", 2)
+    assert "Приколы" in buttons(await chat("Номера", 2))
+    assert "Наберите" in (await chat("Приколы", 2)).text
+    assert "9025" in (await chat("/sounds 2", 2)).text
 
 
 @pytest.mark.integration

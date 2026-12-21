@@ -95,7 +95,15 @@ Replace existing PEM files together. Asterisk checks for changes every five minu
 | `make restart`, `make down` | Restart services or stop the stack and retain volumes |
 | `git pull --ff-only && make upgrade` | Back up, pull or build the new revision, then run diagnostics |
 
-Set `ROOM_MINUTES` and `ROOM_LIMIT` to change conference duration and capacity. For optional playback, place licensed mono 8 kHz, 16-bit PCM WAV files in `soundpacks/`. Dial `9000` to play `soundpacks/9000.wav`.
+Set `ROOM_MINUTES` and `ROOM_LIMIT` to change conference duration and capacity.
+
+### Funny sounds
+
+Place licensed mono 8 kHz, 16-bit PCM recordings in `soundpacks/` on the server. Use filenames from `9000.wav` through `9099.wav`. Dial `9000` on your SIP phone to play `9000.wav` once. Hang up to stop playback early.
+
+Optionally add `soundpacks/numbersbot.txt` in UTF-8. Use one title per line, such as `9000 - Cat at the door`. The old phonebook's `[9000]` section headers are ignored. Only installed recordings appear under **Numbers → Funny sounds** or `/sounds` in Telegram.
+
+Compose mounts the same directory read-only in both services. Recreate the bot container on upgrade to pick up the mount. After that, reopen the list to see changes. Keep the directory readable by both services and copy it separately when moving servers. Git, container images and database backups exclude these files.
 
 ### Recovery
 

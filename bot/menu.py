@@ -26,6 +26,7 @@ LABELS = {
     "test": ("Test phone", "Проверить телефон"),
     "room": ("Conference room", "Конференция"),
     "book": ("Directory", "Справочник"),
+    "sounds": ("Funny sounds", "Приколы"),
     "find": ("Find a number", "Поиск номера"),
     "register": ("Add my number", "Добавить себе"),
     "assign": ("Assign number", "Назначить номер"),
@@ -81,6 +82,7 @@ def navigation(command, result, admin):
     elif command in (
         "mine",
         "book",
+        "sounds",
         "find",
         "accounts",
         "assign",
@@ -89,7 +91,7 @@ def navigation(command, result, admin):
         "block",
         "unblock",
     ):
-        rows += [("book", "find"), ("mine", "reset")]
+        rows += [("book", "find"), ("mine", "reset"), ("sounds",)]
         if admin:
             rows += [("register", "assign"), ("accounts", "invite"), ("manage",)]
     elif command == "online":

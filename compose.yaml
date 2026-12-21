@@ -39,6 +39,8 @@ services:
       db:
         condition: service_healthy
     networks: [private, default]
+    volumes:
+      - ./soundpacks:/app/soundpacks:ro
     environment:
       BOT_TOKEN: ${BOT_TOKEN:?}
       ADMIN_TELEGRAM_IDS: ${ADMIN_TELEGRAM_IDS:?}

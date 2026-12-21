@@ -8,6 +8,7 @@ from sqlalchemy import text
 from bot.accounts import Rejected, allocate, invite, moderate, reset, telegram_id
 from bot.community import directory
 from bot.doctor import manager
+from bot.sounds import recordings
 
 UNREGISTERED = (
     "It seems like you are not registered.. Find an admin, ask him/her/they "
@@ -131,6 +132,7 @@ def help_text(ru, admin):
         if ru
         else "\n/room [seats] · /test — Test my phone"
     )
+    guide += "\n/sounds — Приколы" if ru else "\n/sounds — Funny sounds"
     if admin:
         guide += (
             "\n/invite\n/assign ID [номер]\n/revoke номер\n/accounts [страница]"
@@ -235,6 +237,24 @@ async def run_command(db, uid, name, message, language, *, first_name=None):
                 return Reply(preferences(ru, profile.hidden, profile.notify), ru)
             if command == "mine" or (admin and command == "accounts"):
                 return await numbers(conn, uid, command, args, ru)
+            if command == "sounds":
+                offset = page(args)
+                clips = await asyncio.to_thread(recordings)
+                if not clips:
+                    return Reply(
+                        "Записей пока нет." if ru else "No sounds installed yet.", ru
+                    )
+                return page_reply(
+                    command,
+                    offset,
+                    clips[offset : offset + 26],
+                    ru,
+                    prefix=(
+                        "Приколы · Наберите номер на SIP-телефоне.\n\n"
+                        if ru
+                        else "Funny sounds · Dial a number on your SIP phone.\n\n"
+                    ),
+                )
             if command in ("book", "online", "devices", "history"):
                 offset = page(args)
                 rows = await directory(conn, uid, command, args, offset, ru)

@@ -26,7 +26,7 @@ Send `/register TOKEN` in a private chat with the bot. Administrators can use [t
 | `602` | Keypad test. Enter digits and press `#` for playback. |
 | `1000–1999` | Conference rooms |
 | `2000–8999` | Member extensions |
-| `9000–9099` | Optional recordings |
+| `9000–9099` | Funny sounds. Open **Numbers → Funny sounds** to see installed clips and durations, then dial one from your SIP phone. |
 | `9100–9999` | Reserved |
 
 Dial an extension to ring all registered devices. For text messages, send a SIP MESSAGE to the same number.
@@ -53,6 +53,7 @@ Send `/start` in a private chat. Members and configured administrators get a cha
 | `/mine [PAGE]`, `/devices [PAGE]` | Show account settings or registered devices |
 | `/reset NUMBER [PASSWORD]` | Change the password and clear all device registrations |
 | `/book [PAGE]`, `/find QUERY` | Browse the directory or search by name or number |
+| `/sounds [PAGE]` | List available recordings by dial number |
 | `/online [PAGE]` | List members with active registrations |
 | `/hide on`, `/hide off` | Hide or show your directory entry |
 | `/history [PAGE]` | View your calls from the last seven days |
