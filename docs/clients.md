@@ -35,10 +35,19 @@ Use `/room 4` for a four-person conference. Share the number and six-digit PIN p
 
 ## Bot commands
 
+Send `/start` in a private chat. Members and configured administrators get a chat keyboard. Guests see only the invitation reminder until they register.
+
+- **My account** shows your Telegram ID, server and number count, with buttons for devices, history, phone tests and conferences.
+- **Numbers** lists your extensions and opens the directory and search.
+- **Online** shows visible members with active registrations. Tap **Refresh** to check again.
+- **Settings** controls directory visibility, missed-call alerts, language and password resets.
+- **Help** includes setup and calling guides, diagnostics and the command list.
 
 | Member command | Action |
 | --- | --- |
-| `/start`, `/help`, `/menu` | Show your Telegram ID and open the menu |
+| `/start`, `/menu` | Show the greeting or return to the main keyboard |
+| `/account`, `/settings` | Show your profile or preferences |
+| `/help`, `/guide`, `/calls`, `/commands` | Open help, phone setup, calling instructions or the command list |
 | `/lang en`, `/lang ru` | Select English or Russian |
 | `/register TOKEN [PASSWORD]` | Redeem an invitation |
 | `/mine [PAGE]`, `/devices [PAGE]` | Show account settings or registered devices |
@@ -55,13 +64,13 @@ With open registration, use `/register` or `/register - PASSWORD`. Custom passwo
 
 ## Admin menu
 
-Send `/menu` in a private chat from an account listed in `ADMIN_TELEGRAM_IDS`.
+Send `/menu` in a private chat from an account listed in `ADMIN_TELEGRAM_IDS` and tap **Numbers**.
 
-1. Select **Add my number** to register yourself, or **Assign number** and enter the recipient's numeric Telegram ID. They can find it with `/start`.
+1. Select **Add my number** to register yourself, or **Assign number** and enter the recipient's numeric Telegram ID. If you don't know their ID, use **Create invite**.
 2. Type a free extension from **2000–8999** or tap **Pick a free number**.
 3. Check the recipient and tap **Confirm**. Save the SIP password. For assignments, the bot shows it to the administrator, who should share it privately with the recipient.
 
-Repeat to add more numbers without replacing existing ones. **Cancel** or `/cancel` abandons the current prompt. After a bot restart, open `/menu` again. **My numbers** lists your extensions. **All numbers** lists extensions and owners. Use **Manage access** to revoke a number or block or unblock a member.
+Repeat to add more numbers without replacing existing ones. **Cancel** or `/cancel` abandons the current prompt. After a bot restart, open `/menu` again. **Numbers** lists your extensions. **All numbers** lists extensions and owners. Use **Manage access** to revoke a number or block or unblock a member.
 
 | Administrator command | Action |
 | --- | --- |

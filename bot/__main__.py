@@ -12,7 +12,7 @@ from aiogram.fsm.storage.memory import SimpleEventIsolation
 
 from bot.community import maintain
 from bot.database import engine
-from bot.menu import callback, respond
+from bot.menu import respond
 
 
 async def prepare_polling(bot):
@@ -40,7 +40,6 @@ async def prepare_polling(bot):
 
 def create_dispatcher():
     dispatcher = Dispatcher(events_isolation=SimpleEventIsolation())
-    dispatcher.callback_query.register(callback)
     dispatcher.message.register(respond, F.chat.type == "private", F.text)
     return dispatcher
 

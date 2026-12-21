@@ -25,8 +25,8 @@ Allow **TCP 5061** and **UDP 10000–10199** for the default configuration. See 
 
 ## First call
 
-1. As an administrator, open `/menu` in a private chat and select **Add my number**. Choose a free number or let the bot pick one, then confirm. [Admin menu](docs/clients.md#admin-menu)
-2. Save your SIP password and [configure your phone](docs/clients.md#account-settings). To invite a friend, select **Create invite** and share the returned `/register TOKEN` command privately. It expires in 24 hours.
+1. As an administrator, send `/start` in a private chat and tap **Numbers → Add my number**. Choose a free number or let the bot pick one, then confirm. [Admin menu](docs/clients.md#admin-menu)
+2. Save your SIP password and [configure your phone](docs/clients.md#account-settings). To invite a friend, open **Numbers → Create invite** and share the returned `/register TOKEN` command privately. It expires in 24 hours.
 3. Dial `600`, speak and press `#`. Send `/test` to the bot to check audio traffic.
 
 ## License

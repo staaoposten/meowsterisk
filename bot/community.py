@@ -40,37 +40,31 @@ async def directory(conn, uid, command, args, offset, ru):
             text("""
             SELECT to_char(started AT TIME ZONE 'UTC','MM-DD HH24:MI'), src,dst,result
             FROM calls WHERE :id IN (caller,recipient) AND started>now()-interval '7 days'
-            ORDER BY id DESC LIMIT 25 OFFSET :offset
+            ORDER BY id DESC LIMIT 26 OFFSET :offset
         """),
             dict(params, offset=offset),
         )
-        return (
-            "\n".join(
-                f"{date} UTC · {src} → {dst} · {result or '…'}"
-                for date, src, dst, result in rows
-            )
-            or "—"
-        )
+        return [
+            f"{date} UTC · {src} → {dst} · {result or '…'}"
+            for date, src, dst, result in rows
+        ]
     if command == "devices":
         rows = await conn.execute(
             text("""
             SELECT number,user_agent FROM extensions LEFT JOIN ps_contacts ON endpoint=number
             AND expiration_time>extract(epoch FROM now()) WHERE owner=:id
-            ORDER BY number LIMIT 25 OFFSET :offset
+            ORDER BY number,ps_contacts.id LIMIT 26 OFFSET :offset
         """),
             dict(params, offset=offset),
         )
-        return (
-            "\n".join(f"{n} · {' '.join((ua or '—').split())[:80]}" for n, ua in rows)
-            or "—"
-        )
+        return [f"{n} · {' '.join((ua or '—').split())[:80]}" for n, ua in rows]
     rows = await conn.execute(
         text("""
         SELECT number,name,count(c.id) FROM extensions JOIN members m ON owner=m.id
         LEFT JOIN ps_contacts c ON endpoint=number AND expiration_time>extract(epoch FROM now())
         WHERE NOT hidden AND (strpos(lower(name),lower(:q))>0 OR strpos(number,:q)>0)
         GROUP BY number,name HAVING NOT :online OR count(c.id)>0
-        ORDER BY number LIMIT 25 OFFSET :offset
+        ORDER BY number LIMIT 26 OFFSET :offset
     """),
         {
             "q": " ".join(args) if command == "find" else "",
@@ -78,13 +72,12 @@ async def directory(conn, uid, command, args, offset, ru):
             "offset": offset,
         },
     )
-    return (
-        "\n".join(
-            f"{n} · {name} · {'🟢' if count else '⚪'} {count}"
-            for n, name, count in rows
-        )
-        or "—"
-    )
+    lines = [
+        f"{n} · {name} · {'🟢' if count else '⚪'} {count}" for n, name, count in rows
+    ]
+    if command == "find":
+        return "\n".join(lines[:25]) or "—"
+    return lines
 
 
 async def pending(db):

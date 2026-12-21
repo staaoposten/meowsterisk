@@ -51,6 +51,7 @@ async def test_commands(db, monkeypatch):
     assert "invitation" in await send(2, "/register")
     assert "SIP 2000" in await send(1, "/assign 2 2000")
     assert "SIP 2001" in await send(1, "/assign 2 2001")
+    assert "SIP 3000" in await send(1, "/assign 3 3000")
     assert "unavailable" in await send(3, "/reset 2001")
     assert "usage" in await send(3, "/block 2")
     assert "usage" in await send(3, "/assign 3")
