@@ -4,7 +4,7 @@
 
 ## Account settings
 
-Send `/register TOKEN` in a private chat with the bot. Save the password when it appears. Use `/mine` to retrieve your extensions and server settings later.
+Send `/register TOKEN` in a private chat with the bot. Administrators can use [the admin menu](#admin-menu) without an invitation. Save the password when it appears. Use `/mine` to retrieve your extensions and server settings later.
 
 | SIP client field | Value |
 | --- | --- |
@@ -38,10 +38,10 @@ Use `/room 4` for a four-person conference. Share the number and six-digit PIN p
 
 | Member command | Action |
 | --- | --- |
-| `/start`, `/help`, `/menu` | Show your Telegram ID and commands |
+| `/start`, `/help`, `/menu` | Show your Telegram ID and open the menu |
 | `/lang en`, `/lang ru` | Select English or Russian |
 | `/register TOKEN [PASSWORD]` | Redeem an invitation |
-| `/mine`, `/devices [PAGE]` | Show account settings or registered devices |
+| `/mine [PAGE]`, `/devices [PAGE]` | Show account settings or registered devices |
 | `/reset NUMBER [PASSWORD]` | Change the password and clear all device registrations |
 | `/book [PAGE]`, `/find QUERY` | Browse the directory or search by name or number |
 | `/online [PAGE]` | List members with active registrations |
@@ -53,8 +53,19 @@ Use `/room 4` for a four-person conference. Share the number and six-digit PIN p
 
 With open registration, use `/register` or `/register - PASSWORD`. Custom passwords require 12–64 characters without spaces.
 
+## Admin menu
+
+Send `/menu` in a private chat from an account listed in `ADMIN_TELEGRAM_IDS`.
+
+1. Select **Add my number** to register yourself, or **Assign number** and enter the recipient's numeric Telegram ID. They can find it with `/start`.
+2. Type a free extension from **2000–8999** or tap **Pick a free number**.
+3. Check the recipient and tap **Confirm**. Save the SIP password. For assignments, the bot shows it to the administrator, who should share it privately with the recipient.
+
+Repeat to add more numbers without replacing existing ones. **Cancel** or `/cancel` abandons the current prompt. After a bot restart, open `/menu` again. **My numbers** lists your extensions. **All numbers** lists extensions and owners. Use **Manage access** to revoke a number or block or unblock a member.
+
 | Administrator command | Action |
 | --- | --- |
+| `/register [NUMBER] [PASSWORD]` | Add a personal extension without an invitation. Omit the number for a random one or use `/register - PASSWORD` |
 | `/invite` | Create a single-use invitation valid for 24 hours |
 | `/assign ID [NUMBER]` | Assign a new or additional extension |
 | `/revoke NUMBER` | Remove one extension |

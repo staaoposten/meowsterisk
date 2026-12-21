@@ -31,8 +31,12 @@ async def invite(conn):
     return token
 
 
+def valid_number(number):
+    return re.fullmatch("[2-8][0-9]{3}", number) is not None
+
+
 async def allocate(conn, owner, *, admin=False, number=None, token=None, password=None):
-    if number is not None and (not admin or not re.fullmatch("[2-8][0-9]{3}", number)):
+    if number is not None and (not admin or not valid_number(number)):
         raise Rejected("number")
     args = {"owner": owner}
     await conn.execute(
