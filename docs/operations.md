@@ -19,7 +19,7 @@ Registration requires an invitation by default. Set `OPEN_REGISTRATION=yes` to a
 
 ## Prebuilt images
 
-[GitHub Actions](../.github/workflows/test.yml) publishes tested Linux amd64 images to GHCR. If a tag is missing, the installer tries the parent commit only when changes are limited to `README.md` and Markdown files in `docs/`.
+[GitHub Actions](../.github/workflows/test.yml) publishes both Linux amd64 images to GHCR under the full commit ID and a tag matching the workflow run number, such as `build-42`. The installer pulls by commit ID and checks that both images match the revision and build. If a tag is missing, the installer tries the parent commit only when changes are limited to `README.md` and Markdown files in `docs/`.
 
 For private packages, run `docker login ghcr.io` with a GitHub username and a [classic token with `read:packages`](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry#authenticating-to-the-container-registry). Use the same privileges as Compose, for example `sudo docker login ghcr.io`.
 
@@ -27,7 +27,7 @@ For private packages, run `docker login ghcr.io` with a GitHub username and a [c
 ./setup.sh --prebuilt
 ```
 
-The installer saves the full commit ID in `.env.d/images.env` only after a successful pull. Use the Make targets or `scripts/compose` to keep that selection. To resume local builds, move the file aside and run `make up`.
+After verification, the installer saves the full commit ID in `.env.d/images.env`. New builds appear in `docker ps` as `meow-bot:build-42` and `meow-asterisk:build-42`. Older images keep their original names. If you remove the local tags, rerun `./setup.sh --prebuilt` to restore them. Use the Make targets or `scripts/compose` to keep that selection. To resume local builds, move the file aside and run `make up`.
 
 ### Actions archive
 

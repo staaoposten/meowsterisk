@@ -1,7 +1,9 @@
 services:
   bot:
     build: !reset null
-    image: ghcr.io/staaoposten/meowsterisk-bot:${MEOW_REVISION:?}
+    image: ${MEOW_BOT_IMAGE:-ghcr.io/staaoposten/meowsterisk-bot:${MEOW_REVISION:?}}
+    pull_policy: ${MEOW_PULL_POLICY:-missing}
   asterisk:
     build: !reset null
-    image: ghcr.io/staaoposten/meowsterisk-asterisk:${MEOW_REVISION:?}
+    image: ${MEOW_ASTERISK_IMAGE:-ghcr.io/staaoposten/meowsterisk-asterisk:${MEOW_REVISION:?}}
+    pull_policy: ${MEOW_PULL_POLICY:-missing}

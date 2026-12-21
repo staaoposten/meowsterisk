@@ -16,6 +16,7 @@ jobs:
           for service in bot asterisk; do
             docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
               --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              --label "org.opencontainers.image.version=build-$GITHUB_RUN_NUMBER" \
               -t "meow-$service:$GITHUB_SHA" -f "$service/Dockerfile" .
           done
       - name: Check production bot imports and migrations
@@ -61,11 +62,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          for service in bot asterisk; do
-            image="ghcr.io/${GITHUB_REPOSITORY,,}-$service:$GITHUB_SHA"
-            docker tag "meow-$service:$GITHUB_SHA" "$image"
-            if ! docker push --platform linux/amd64 "$image"; then
-              echo "::error::Failed to publish $image. For a denial, check the package's Manage Actions access for $GITHUB_REPOSITORY. The images artifact is available for manual installation."
-              exit 1
-            fi
+          for tag in "$GITHUB_SHA" "build-$GITHUB_RUN_NUMBER"; do
+            for service in bot asterisk; do
+              image="ghcr.io/${GITHUB_REPOSITORY,,}-$service:$tag"
+              docker tag "meow-$service:$GITHUB_SHA" "$image"
+              if ! docker push --platform linux/amd64 "$image"; then
+                echo "::error::Failed to publish $image. For a denial, check the package's Manage Actions access for $GITHUB_REPOSITORY. The images artifact is available for manual installation."
+                exit 1
+              fi
+            done
           done

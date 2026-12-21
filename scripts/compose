@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 images=${MEOW_IMAGE_FILE:-.env.d/images.env}
-unset MEOW_REVISION
+unset MEOW_REVISION MEOW_BOT_IMAGE MEOW_ASTERISK_IMAGE MEOW_PULL_POLICY
 http=no
 if grep -Eq "^CERT_MODE=(http|cloudflare)$" .env && grep -q "^SIP_MODE=tls$" .env; then
     set -- --profile certificates "$@"

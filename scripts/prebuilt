@@ -9,7 +9,7 @@ while :; do
     printf 'MEOW_REVISION=%s\n' "$revision" >"$tmp"
     echo "Pulling prebuilt images for $revision"
     if error=$(MEOW_IMAGE_FILE="$tmp" scripts/compose pull 2>&1); then
-        mv "$tmp" .env.d/images.env
+        scripts/load-images --pulled "$revision"
         exit 0
     fi
 

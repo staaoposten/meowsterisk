@@ -2,13 +2,19 @@
 set -eu
 umask 077
 
-# The loader can also be run from an extracted Actions artifact.
-if [ ! -f compose.prebuilt.yaml ] || [ "$#" -ne 1 ]; then
+registry=ghcr.io/staaoposten/meowsterisk
+if [ "$#" -eq 2 ] && [ "$1" = --pulled ]; then
+    revision=$2
+    source=$registry
+elif [ "$#" -eq 1 ] && [ -f compose.prebuilt.yaml ]; then
+    # The loader can also be run from an extracted Actions artifact.
+    revision=$(git rev-parse --verify HEAD)
+    archive=$1
+    source=meow
+else
     echo "Run 'sh scripts/load-images /path/to/images.tar.gz' from the Meowsterisk checkout." >&2
     exit 2
 fi
-revision=$(git rev-parse --verify HEAD)
-archive=$1
 if docker info >/dev/null 2>&1; then
     set -- docker
 elif command -v sudo >/dev/null 2>&1; then
@@ -20,25 +26,47 @@ else
     exit 1
 fi
 
-loaded=$("$@" load -i "$archive")
-printf '%s\n' "$loaded"
-format='{{.Os}}/{{.Architecture}} {{index .Config.Labels "org.opencontainers.image.revision"}}'
+if [ "$source" = meow ]; then
+    loaded=$("$@" load -i "$archive")
+    printf '%s\n' "$loaded"
+    for service in bot asterisk; do
+        if ! printf '%s\n' "$loaded" | grep -Fxq "Loaded image: meow-$service:$revision"; then
+            echo "Archive is missing meow-$service:$revision" >&2
+            exit 1
+        fi
+    done
+fi
+
+build=
+format='{{.Os}}/{{.Architecture}} {{index .Config.Labels "org.opencontainers.image.revision"}} {{with index .Config.Labels "org.opencontainers.image.version"}}{{.}}{{else}}legacy{{end}}'
 for service in bot asterisk; do
-    image="meow-$service:$revision"
-    if ! printf '%s\n' "$loaded" | grep -Fxq "Loaded image: $image" ||
-        ! actual=$("$@" image inspect --format "$format" "$image") ||
-        [ "$actual" != "linux/amd64 $revision" ]; then
-        echo "Expected both Linux amd64 images from commit $revision. Check the Actions run and checkout." >&2
+    image="$source-$service:$revision"
+    actual=$("$@" image inspect --format "$format" "$image")
+    version=${actual##* }
+    if [ "$actual" != "linux/amd64 $revision $version" ] ||
+        ! printf '%s\n' "$version" | grep -Eq '^(legacy|build-[0-9]+)$' ||
+        [ "${build:-$version}" != "$version" ]; then
+        echo "Expected matching Linux amd64 builds from commit $revision. Check the Actions run and checkout." >&2
         exit 1
     fi
-done
-for service in bot asterisk; do
-    "$@" tag "meow-$service:$revision" "ghcr.io/staaoposten/meowsterisk-$service:$revision"
+    build=$version
 done
 
 mkdir -p .env.d
 tmp=$(mktemp .env.d/images.XXXXXXXX)
 trap 'rm -f "$tmp"' EXIT
 printf 'MEOW_REVISION=%s\n' "$revision" >"$tmp"
+if [ "$build" != legacy ]; then
+    for service in bot asterisk; do
+        "$@" tag "$source-$service:$revision" "meow-$service:$build"
+    done
+    # Local aliases must never be fetched from Docker Hub.
+    printf 'MEOW_BOT_IMAGE=meow-bot:%s\nMEOW_ASTERISK_IMAGE=meow-asterisk:%s\nMEOW_PULL_POLICY=never\n' "$build" "$build" >>"$tmp"
+elif [ "$source" = meow ]; then
+    for service in bot asterisk; do
+        "$@" tag "meow-$service:$revision" "$registry-$service:$revision"
+    done
+fi
 mv "$tmp" .env.d/images.env
-echo "Selected $revision. Run ./setup.sh without --prebuilt to use the loaded images."
+echo "Selected $build ($revision)."
+if [ "$source" = meow ]; then echo "Run ./setup.sh without --prebuilt to use the loaded images."; fi

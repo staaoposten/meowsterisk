@@ -137,6 +137,8 @@ def installer(tmp_path):
     docker = fake / "docker"
     docker.write_text(
         '#!/bin/sh\necho "$@" >> commands\n'
+        'if [ "$1" = image ]; then echo "linux/amd64 $REVISION ${BUILD:-legacy}"; fi\n'
+        'if [ "$1" = load ]; then printf "Loaded image: meow-%s:$REVISION\\n" bot asterisk; fi\n'
         'case "$*" in *" pull") exit "${PULL_RESULT:-0}" ;; esac\n'
     )
     docker.chmod(0o755)
@@ -197,6 +199,61 @@ def test_prebuilt(tmp_path, installer):
     assert pin.read_text() == "MEOW_REVISION=" + "a" * 40 + "\n"
 
 
+@pytest.mark.parametrize("archive", [False, True])
+def test_build_tags(tmp_path, installer, archive):
+    revision = "a" * 40
+    installer.update(REVISION=revision, BUILD="build-42")
+    if archive:
+        (tmp_path / "compose.prebuilt.yaml").touch()
+        command = ["scripts/load-images", "images.tar.gz"]
+        source = "meow"
+    else:
+        (tmp_path / ".env").touch()
+        command = ["scripts/prebuilt"]
+        source = "ghcr.io/staaoposten/meowsterisk"
+    subprocess.run(command, cwd=tmp_path, env=installer, check=True)
+    pin = tmp_path / ".env.d/images.env"
+    assert pin.read_text().splitlines() == [
+        f"MEOW_REVISION={revision}",
+        "MEOW_BOT_IMAGE=meow-bot:build-42",
+        "MEOW_ASTERISK_IMAGE=meow-asterisk:build-42",
+        "MEOW_PULL_POLICY=never",
+    ]
+    log = (tmp_path / "commands").read_text()
+    for service in ("bot", "asterisk"):
+        assert f"tag {source}-{service}:{revision} meow-{service}:build-42" in log
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "linux/arm64 REV build-42",
+        "linux/amd64 other build-42",
+        "linux/amd64 REV build-43",
+    ],
+)
+def test_reject_mismatched_images(tmp_path, installer, bad):
+    revision = "a" * 40
+    installer.update(REVISION=revision, BAD=bad.replace("REV", revision))
+    (tmp_path / ".env").touch()
+    pin = tmp_path / ".env.d/images.env"
+    pin.parent.mkdir()
+    pin.write_text("MEOW_REVISION=previous\n")
+    (tmp_path / "fake/docker").write_text(
+        '#!/bin/sh\ncase "$*" in\n'
+        '  "image inspect"*asterisk:*) echo "$BAD" ;;\n'
+        '  "image inspect"*) echo "linux/amd64 $REVISION build-42" ;;\n'
+        "  tag*) touch tagged ;;\n"
+        "esac\n"
+    )
+    result = subprocess.run(
+        ["scripts/prebuilt"], cwd=tmp_path, env=installer, check=False
+    )
+    assert result.returncode != 0
+    assert pin.read_text() == "MEOW_REVISION=previous\n"
+    assert not (tmp_path / "tagged").exists()
+
+
 @pytest.mark.parametrize(
     ("path", "error", "retry"),
     [
@@ -232,7 +289,8 @@ def test_missing_image(tmp_path, installer, path, error, retry):
     pin.parent.mkdir()
     pin.write_text("MEOW_REVISION=previous\n")
     (tmp_path / "fake/docker").write_text(
-        '#!/bin/sh\n[ "$1" = compose ] || exit 0\n'
+        '#!/bin/sh\nif [ "$1" = image ]; then echo "linux/amd64 $PUBLISHED legacy"; fi\n'
+        '[ "$1" = compose ] || exit 0\n'
         'cat "$MEOW_IMAGE_FILE" >> attempts\n'
         'grep -q "$PUBLISHED" "$MEOW_IMAGE_FILE" && exit 0\n'
         'echo "$ERROR" >&2\nexit 1\n'
